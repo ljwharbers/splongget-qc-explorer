@@ -1,10 +1,10 @@
-"""splongget-qc: build QC explorer bundles and pages.
+"""cellqc: build QC explorer bundles and pages.
 
-  splongget-qc pipeline --config SPLONGGET_pipeline_runs/<S>/sample.sh [--out-dir D] [--html]
-  splongget-qc build    --sample S [--rna X] [--atac Y] [--coords trekker.txt] [--html]   (X, Y: .rds / .h5ad / .tsv / .csv)
-  splongget-qc html     [bundle.json ...] --out page.html     (no bundles = the data-free page)
-  splongget-qc validate bundle.json ...
-  splongget-qc inspect  X                                      (list columns / embeddings the builder sees)
+  cellqc build    --sample S [--rna X] [--atac Y] [--coords xy.txt] [--html]   (X, Y: .rds / .h5ad / .tsv / .csv)
+  cellqc pipeline --config SPLONGGET_pipeline_runs/<S>/sample.sh [--out-dir D] [--html]
+  cellqc html     [bundle.json ...] --out page.html     (no bundles = the data-free page)
+  cellqc validate bundle.json ...
+  cellqc inspect  X                                      (list columns / embeddings the builder sees)
 """
 import argparse
 import json
@@ -100,7 +100,7 @@ def cmd_build(args):
     if not args.rna and not args.atac:
         raise SystemExit("give --rna and/or --atac")
     rs = readers.resolve_rscript(args.rscript)
-    cache = args.cache_dir or str(Path(args.out_dir) / ".splongget-qc-cache")
+    cache = args.cache_dir or str(Path(args.out_dir) / ".cellqc-cache")
     loaded = {}
 
     def load(p):
@@ -178,7 +178,7 @@ def cmd_pipeline(args):
     from . import pipeline
     cfg = pipeline.load_cfg(args.config, args.run_dir, args.sample, args.pipeline_dir)
     S = cfg["SAMPLE"]
-    cache = args.cache_dir or str(Path(args.out_dir) / ".splongget-qc-cache")
+    cache = args.cache_dir or str(Path(args.out_dir) / ".cellqc-cache")
     b = pipeline.build(cfg, rscript=readers.resolve_rscript(args.rscript), cache_dir=cache, coords=args.coords,
                        no_atac=args.no_atac, atac_table=args.atac_table, presets=_load_presets(args.preset),
                        note=args.note, flip_y=not args.no_flip_y)
@@ -208,7 +208,7 @@ def cmd_validate(args):
 
 
 def cmd_inspect(args):
-    df = readers.read_any(args.path, rscript=readers.resolve_rscript(args.rscript), cache_dir=args.cache_dir or ".splongget-qc-cache",
+    df = readers.read_any(args.path, rscript=readers.resolve_rscript(args.rscript), cache_dir=args.cache_dir or ".cellqc-cache",
                           barcode_col=args.barcode_col)
     print(f"{args.path}: {len(df)} cells, {df.shape[1]} columns")
     known = [c for c in df.columns if c in catalog.METRICS]
@@ -224,15 +224,15 @@ def cmd_inspect(args):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="splongget-qc", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--version", action="version", version=f"splongget-qc {__version__}")
+    ap = argparse.ArgumentParser(prog="cellqc", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--version", action="version", version=f"cellqc {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def common(p):
         p.add_argument("--out-dir", default=".", help="where <sample>.json (and the .html) go (default: .)")
         p.add_argument("--html", action="store_true", help="also write <sample>_qc_explorer.html with the data inlined")
-        p.add_argument("--rscript", help="command that runs Rscript, e.g. 'micromamba run -n r Rscript' (env SPLONGGET_QC_RSCRIPT)")
-        p.add_argument("--cache-dir", help="where .rds exports are cached (default: <out-dir>/.splongget-qc-cache)")
+        p.add_argument("--rscript", help="command that runs Rscript, e.g. 'micromamba run -n r Rscript' (env CELLQC_RSCRIPT)")
+        p.add_argument("--cache-dir", help="where .rds exports are cached (default: <out-dir>/.cellqc-cache)")
         p.add_argument("--coords", help="Trekker coords_<S>.txt (cell_bc x_um y_um number_clusters) or any barcode,x,y table")
         p.add_argument("--no-flip-y", action="store_true", help="keep the y axis as is (default negates it, as the stage-3 overlays do)")
         p.add_argument("--preset", action="append", default=[], help="preset JSON (as the page's 'Download preset' writes); repeatable")
@@ -271,7 +271,7 @@ def main(argv=None):
     p.add_argument("--no-spatial", action="store_true", help="ignore SPATIAL_X/Y in the metadata")
     p.add_argument("--spatial-title", default="Trekker tile")
     p.add_argument("--spatial-unit", default="um", help="um (draws a scale bar) or anything else")
-    p.add_argument("--title", help="page title (default: SPLONGGET QC Explorer)")
+    p.add_argument("--title", help="page title (default: Cell QC Explorer)")
     common(p)
     p.set_defaults(fn=cmd_build)
 

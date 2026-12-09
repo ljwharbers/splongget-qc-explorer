@@ -23,7 +23,7 @@ BARCODE_COLS = ["barcode", "barcodes", "cell", "cell_id", "cell_bc", "cellbarcod
 
 
 def log(msg):
-    print(f"[splongget-qc] {msg}", file=sys.stderr, flush=True)
+    print(f"[cellqc] {msg}", file=sys.stderr, flush=True)
 
 
 def read_any(path, rscript="Rscript", cache_dir=None, barcode_col=None):
@@ -137,7 +137,7 @@ def cache_name(path, reductions=None):
 def read_rds(path, rscript="Rscript", cache_dir=None, reductions=None):
     """Export meta.data + embeddings with export_seurat.R once, then read the TSV (cached next to the bundle)."""
     path = Path(path).resolve()
-    cache_dir = Path(cache_dir or ".splongget-qc-cache")
+    cache_dir = Path(cache_dir or ".cellqc-cache")
     cache_dir.mkdir(parents=True, exist_ok=True)
     out = cache_dir / cache_name(path, reductions)
     if out.exists():
@@ -195,4 +195,4 @@ def pick_embedding(df, mod, want=None):
 
 
 def resolve_rscript(arg=None):
-    return arg or os.environ.get("SPLONGGET_QC_RSCRIPT") or "Rscript"
+    return arg or os.environ.get("CELLQC_RSCRIPT") or "Rscript"

@@ -1,16 +1,18 @@
-# splongget-qc-explorer
+# cellqc-explorer
 
-An interactive QC-threshold explorer for SPLONGGET data: long-read single-nucleus multiome (cDNA + DNA/ATAC) with
-Trekker spatial positions. Drag a slider for any per-nucleus QC metric and see live which nuclei drop out of the
-per-metric histograms, the QC scatters, the RNA/ATAC UMAPs and the spatial tile. Then copy the thresholds or download
+An interactive QC-threshold explorer for single-cell and single-nucleus data: RNA, ATAC, or both (multiome), with
+optional spatial positions. Drag a slider for any per-cell QC metric and see live which cells drop out of the
+per-metric histograms, the QC scatters, the RNA/ATAC UMAPs and the spatial map. Then copy the thresholds or download
 the kept barcodes.
 
-- Works with **RNA only, ATAC only, or both**, with or without Trekker positions.
+- Works with **RNA only, ATAC only, or both**, with or without spatial positions.
 - The page is a **single offline HTML file**. Data is read by your browser and never uploaded.
 - Two ways in:
-  1. **A SPLONGGET pipeline run** (stage 3, optionally stage 4): defaults are the thresholds the run used, and the page
-     checks itself against the pipeline's own QC flags.
-  2. **Your own objects**: Seurat / Signac `.rds`, AnnData `.h5ad` (scanpy, SnapATAC2), or a per-cell `.tsv`/`.csv`.
+  1. **Your own objects**: Seurat / Signac `.rds`, AnnData `.h5ad` (scanpy, SnapATAC2), or a per-cell `.tsv`/`.csv`
+     (e.g. cellranger-arc `per_barcode_metrics.csv`, an ArchR `cellColData` export). Common metric names from these
+     tools are recognised automatically; anything else can be added with `--metric`.
+  2. **A SPLONGGET pipeline run** (long-read single-nucleus multiome + Trekker; stage 3, optionally stage 4): defaults
+     are the thresholds the run used, and the page checks itself against the pipeline's own QC flags.
 
 ## Install
 
@@ -18,27 +20,28 @@ Python ≥ 3.8 with `numpy` and `pandas`; `h5py` for `.h5ad`; R with `SeuratObje
 have ChromatinAssays) for `.rds`.
 
 ```bash
-git clone <this repo> && cd splongget-qc-explorer
+pip install git+https://github.com/ljwharbers/cellqc-explorer   # or, to develop:
+git clone https://github.com/ljwharbers/cellqc-explorer && cd cellqc-explorer
 pip install -e .            # or: pip install -e '.[h5ad]'
-splongget-qc --help         # without installing: python -m splongget_qc --help (from the repo root)
+cellqc --help               # without installing: python -m cellqc --help (from the repo root)
 ```
 
 ## Quick start
 
 ```bash
-# 1. a SPLONGGET pipeline run (reads sample.sh; stage 4 is optional)
-splongget-qc pipeline --config SPLONGGET_pipeline_runs/S1/sample.sh --out-dir qc_explorer --html
-
-# 2. your own Seurat (RNA) + Signac (ATAC) objects, with the Trekker coords
-splongget-qc build --sample S1 --rna S1_rna.rds --atac S1_atac.rds \
-    --coords trekker_out/.../output/coords_S1.txt --mad 5 --out-dir qc_explorer --html
+# your own Seurat (RNA) + Signac (ATAC) objects, with spatial coordinates (optional)
+cellqc build --sample S1 --rna S1_rna.rds --atac S1_atac.rds \
+    --coords S1_coords.txt --mad 5 --out-dir qc_explorer --html
 
 # one multiome Seurat object with both assays
-splongget-qc build --sample S1 --rna S1.rds --atac S1.rds --rna-umap umap.rna --atac-umap umap.atac --html
+cellqc build --sample S1 --rna S1.rds --atac S1.rds --rna-umap umap.rna --atac-umap umap.atac --html
 
 # RNA only (scanpy .h5ad) / ATAC only (SnapATAC2 .h5ad or a table)
-splongget-qc build --sample S1 --rna S1_rna.h5ad --html
-splongget-qc build --sample S1 --atac S1_atac.h5ad --threshold tsse=6, --threshold n_fragment=5000, --html
+cellqc build --sample S1 --rna S1_rna.h5ad --html
+cellqc build --sample S1 --atac S1_atac.h5ad --threshold tsse=6, --threshold n_fragment=5000, --html
+
+# a SPLONGGET pipeline run (reads sample.sh; stage 4 is optional)
+cellqc pipeline --config SPLONGGET_pipeline_runs/S1/sample.sh --out-dir qc_explorer --html
 ```
 
 Each run writes `<out-dir>/<sample>.json` (the **bundle**). With `--html` it also writes `<sample>_qc_explorer.html`, a
@@ -48,16 +51,16 @@ To look at several samples in one page, open the data-free page and drop the bun
 several files at once.
 
 ```bash
-splongget-qc html --out qc_explorer.html                       # data-free page
-splongget-qc html qc_explorer/*.json --out all_samples.html    # several samples inlined
+cellqc html --out qc_explorer.html                       # data-free page
+cellqc html qc_explorer/*.json --out all_samples.html    # several samples inlined
 ```
 
-`splongget-qc inspect <file>` shows what the builder recognises in an object or table: metrics, embeddings, groups and
+`cellqc inspect <file>` shows what the builder recognises in an object or table: metrics, embeddings, groups and
 spatial columns. Run it first on objects you have not used before.
 
 **Memory:** `.rds` files are exported through R once (`readRDS` needs about 2–3× the file size in RAM, e.g. ~10 GB for a
 4 GB Signac object). Run that step in a batch job, not on a login node. The export is cached in
-`<out-dir>/.splongget-qc-cache/` (or `--cache-dir`), keyed on the file's full path, size and modification time and on
+`<out-dir>/.cellqc-cache/` (or `--cache-dir`), keyed on the file's full path, size and modification time and on
 the reductions asked for. Later runs with other options are fast, and a changed or different object is re-exported.
 
 ## Using the page
@@ -72,7 +75,7 @@ the reductions asked for. Later runs with other options are fast, and a changed 
   - *RNA only* / *ATAC only*: only that modality's filters decide.
   - *Nuclei missing a modality*: keep or drop the nuclei that have only RNA or only ATAC.
 - **Toggles** drop doublets (a categorical doublet call) or any boolean flag (`--flag`).
-- **Spatial positioning.** Shown when the coords carry Trekker cluster counts: 0 = unpositioned, 1 = confident,
+- **Spatial positioning.** Shown when the coords carry Trekker-style cluster counts: 0 = unpositioned, 1 = confident,
   2+ = ambiguous.
 - **Export** (Thresholds card):
   - `sample.sh` lines (pipeline bundles), or a **preset JSON** that `--preset` reads back.
@@ -94,12 +97,12 @@ the reductions asked for. Later runs with other options are fast, and a changed 
 | `--doublet-col col --doublet-levels doublet` | Doublet toggle. `doublet_class` / `scDblFinder.class` are found automatically. |
 | `--reference col[:label]` | Your own QC verdict (TRUE = failed). The page says whether the sliders flag the same nuclei. |
 | `--rna-umap NAME` / `--atac-umap NAME` | Reduction (`.rds`) or obsm key (`.h5ad`), or `COL1,COL2`, or `none`. |
-| `--coords FILE` | Trekker `coords_<S>.txt` (`cell_bc x_um y_um number_clusters`) or any barcode,x,y table. |
+| `--coords FILE` | Any barcode,x,y table, or a Trekker `coords_<S>.txt` (`cell_bc x_um y_um number_clusters`). |
 | `--no-flip-y` | Keeps the y axis as is. By default y is negated, as the SPLONGGET stage-3 overlays do. |
 | `--strip-suffix='-1$'` (with `=`), `--atac-barcode-map map.tsv` | Brings RNA and ATAC barcodes into one space. |
-| `--rscript 'micromamba run -n r Rscript'` | How to call R (or set `SPLONGGET_QC_RSCRIPT`). |
+| `--rscript 'micromamba run -n r Rscript'` | How to call R (or set `CELLQC_RSCRIPT`). |
 
-Recognised metric names are listed in `splongget_qc/catalog.py`. They cover:
+Recognised metric names are listed in `cellqc/catalog.py`. They cover:
 - Seurat / Signac: `nCount_RNA`, `nFeature_RNA`, `percent.mt`, `TSS.enrichment`, `nucleosome_signal`,
   `pct_reads_in_peaks`, …;
 - SPLONGGET extras: `fragments`, `top20_pct`, `percent.malat1`, `doublet_score`;
@@ -144,7 +147,7 @@ defaults:   {metric: [lo, hi]}               mad: {metric: [lo, hi]}
 presets:    [{name, title?, thresholds: {metric: [lo, hi]}, toggles: {key: bool}, pos?, mode?, missing?}]
 ```
 
-The page also reads the original schema-1 bundles of the first SPLONGGET QC explorer (no `schema` field).
+The page also reads the original schema-1 bundles of the first Cell QC Explorer (no `schema` field).
 
 ## Development
 
@@ -156,6 +159,6 @@ node tests/ui_smoke.js          # runs the UI script against a stub DOM: every s
 node tests/ui_smoke.js a.json b.json   # the same on your own bundles
 ```
 
-The filter logic lives in `<script id="qc-core">` in `splongget_qc/viewer/index.html` and is pure JavaScript, so node
+The filter logic lives in `<script id="qc-core">` in `cellqc/viewer/index.html` and is pure JavaScript, so node
 runs exactly the code the browser runs. `ui_smoke.js` drives the UI script with a stub DOM, so it catches exceptions
 and wrong counts but not layout or drawing: open the page in a browser after any UI change.

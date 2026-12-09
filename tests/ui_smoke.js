@@ -5,7 +5,7 @@
 // Usage: node tests/ui_smoke.js [bundle.json ...]   (default: tests/out/bundles/*.json)
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const ROOT = path.join(__dirname, "..");
-const html = fs.readFileSync(path.join(ROOT, "splongget_qc/viewer/index.html"), "utf8");
+const html = fs.readFileSync(path.join(ROOT, "cellqc/viewer/index.html"), "utf8");
 const scripts = [...html.matchAll(/<script(?: id="qc-core")?>([\s\S]*?)<\/script>/g)].map(m => m[1]);
 let files = process.argv.slice(2);
 if (!files.length) files = fs.readdirSync(path.join(ROOT, "tests/out/bundles")).filter(f => f.endsWith(".json")).map(f => path.join(ROOT, "tests/out/bundles", f));

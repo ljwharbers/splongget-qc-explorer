@@ -3,9 +3,9 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "splongget-qc"
+name = "cellqc-explorer"
 version = "0.1.0"
-description = "Interactive RNA/ATAC QC threshold explorer for SPLONGGET (long-read single-nucleus multiome + Trekker) data"
+description = "Interactive QC threshold explorer for single-cell / single-nucleus RNA and ATAC data (Seurat, Signac, AnnData, SnapATAC2, ArchR), with optional spatial positions and a route for SPLONGGET pipeline runs"
 readme = "README.md"
 requires-python = ">=3.8"
 dependencies = ["numpy", "pandas"]
@@ -14,10 +14,10 @@ dependencies = ["numpy", "pandas"]
 h5ad = ["h5py"]
 
 [project.scripts]
-splongget-qc = "splongget_qc.cli:main"
+cellqc = "cellqc.cli:main"
 
 [tool.setuptools]
-packages = ["splongget_qc"]
+packages = ["cellqc"]
 
 [tool.setuptools.package-data]
-splongget_qc = ["viewer/index.html", "R/export_seurat.R"]
+cellqc = ["viewer/index.html", "R/export_seurat.R"]

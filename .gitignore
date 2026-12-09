@@ -2,6 +2,6 @@ __pycache__/
 *.egg-info/
 build/
 dist/
-.splongget-qc-cache/
+.cellqc-cache/
 tests/out/
 *.tmp

@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 # Export per-cell metadata and 2-D embeddings from a Seurat / Signac object (or a data.frame) saved as .rds,
-# as a gzipped TSV the splongget-qc builder reads. Read-only: the object is never modified or re-saved.
+# as a gzipped TSV the cellqc builder reads. Read-only: the object is never modified or re-saved.
 #
 # Usage:
 #   Rscript export_seurat.R --rds obj.rds --out cells.tsv.gz [--reductions umap,umap.atac] [--list]

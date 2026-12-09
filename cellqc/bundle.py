@@ -298,8 +298,8 @@ def make_bundle(sample, rna=None, atac=None, *, rna_emb=None, atac_emb=None, spa
         pl.append(q)
 
     bundle = {
-        "schema": SCHEMA, "sample": str(sample), "n": n, "title": title or "SPLONGGET QC Explorer", "pipeline": bool(pipeline),
-        "note": note, "builder": f"splongget-qc {__version__}",
+        "schema": SCHEMA, "sample": str(sample), "n": n, "title": title or "Cell QC Explorer", "pipeline": bool(pipeline),
+        "note": note, "builder": f"cellqc {__version__}",
         "sources": sources or {}, "modalities": mods,
         "counts": {"rna": int(has_rna.sum()), "atac": int(has_atac.sum()), "both": int((has_rna & has_atac).sum())},
         "metrics": metrics, "toggles": tl, "embeddings": embs, "qc_panels": qcp, "groups": gl, "spatial": sp,

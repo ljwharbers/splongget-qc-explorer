@@ -1,4 +1,4 @@
-<title>SPLONGGET QC Explorer</title>
+<title>Cell QC Explorer</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -169,7 +169,7 @@ body.dragging::after { content: "Drop bundle files to open them"; position: fixe
 
 <header class="top">
   <div class="brand">
-    <h1 id="title">SPLONGGET QC Explorer</h1>
+    <h1 id="title">Cell QC Explorer</h1>
     <p>Drag a threshold and watch which nuclei drop out of the histograms, QC scatters, embeddings and the spatial tile. Data stays in this browser tab; nothing is uploaded.</p>
   </div>
   <div class="bar">
@@ -218,7 +218,7 @@ body.dragging::after { content: "Drop bundle files to open them"; position: fixe
 var QC = (function () {
   // ---------- schema 1 (the original lab bundles, no "schema" field) ----------
   // Schema-1 bundles carry no description of themselves; these lists describe them. Schema-2 bundles
-  // (splongget-qc builder) carry metrics, toggles, panels, groups, spatial, references and presets.
+  // (cellqc builder) carry metrics, toggles, panels, groups, spatial, references and presets.
   var LEGACY_METRICS = [
     { key: "nCount_RNA", mod: "rna", label: "UMIs per nucleus", short: "UMIs", log: true, knob: ["CDNA_QC_MIN_COUNTS", "CDNA_QC_MAX_COUNTS"] },
     { key: "nFeature_RNA", mod: "rna", label: "Genes per nucleus", short: "genes", log: true, knob: ["CDNA_QC_MIN_GENES", "CDNA_QC_MAX_GENES"] },
@@ -257,7 +257,7 @@ var QC = (function () {
     }
     if (ex.atac != null) refs.push({ mod: "atac", col: "pipe_atac", label: "ATAC_QC_outlier", count: ex.atac });
     return {
-      title: "SPLONGGET QC Explorer", pipeline: lr,
+      title: "Cell QC Explorer", pipeline: lr,
       modalities: { rna: true, atac: true }, metrics: metrics, toggles: toggles,
       embeddings: [
         { title: "RNA UMAP", sub: lr ? "SCT, Leiden 1.6" : "cellranger-arc", x: "rna_umap_1", y: "rna_umap_2", mod: "rna" },
@@ -278,7 +278,7 @@ var QC = (function () {
   function normalise(b) {
     var sp = b.spatial || null;
     return {
-      title: b.title || "SPLONGGET QC Explorer", pipeline: !!b.pipeline,
+      title: b.title || "Cell QC Explorer", pipeline: !!b.pipeline,
       modalities: { rna: !!(b.modalities && b.modalities.rna), atac: !!(b.modalities && b.modalities.atac) },
       metrics: b.metrics || [], toggles: b.toggles || [], embeddings: b.embeddings || [], qc_panels: b.qc_panels || [],
       groups: b.groups || [], spatial: sp, references: b.references || [], presets: b.presets || [], tooltip: b.tooltip || null
@@ -296,7 +296,7 @@ var QC = (function () {
   function filled(n, v) { var a = new Float32Array(n); if (v) a.fill(v); return a; }
   function decode(bundle) {
     if (!bundle || !bundle.cols || !bundle.sample || !bundle.n) throw new Error("not a QC explorer bundle (needs sample, n and cols)");
-    if (bundle.schema != null && bundle.schema > 2) throw new Error("bundle schema " + bundle.schema + " is newer than this page (2); get the page from the same splongget-qc version");
+    if (bundle.schema != null && bundle.schema > 2) throw new Error("bundle schema " + bundle.schema + " is newer than this page (2); get the page from the same cellqc version");
     var cols = {}, n = bundle.n;
     Object.keys(bundle.cols).forEach(function (k) {
       var c = bundle.cols[k], u = b64bytes(c.b64);
@@ -574,12 +574,12 @@ if (typeof module !== "undefined") module.exports = QC;
     $("empty").innerHTML = '<div class="empty-state"><h2>Open a QC bundle</h2>' +
       "<p>Drop one or more bundle files (<code>&lt;sample&gt;.json</code>) anywhere on this page, or use <b>Load bundle…</b>. " +
       "The file is read by this browser tab only; nothing is uploaded.</p>" +
-      "<p>Make a bundle with the <code>splongget-qc</code> builder, from a SPLONGGET pipeline run or from your own Seurat/Signac (.rds) or AnnData (.h5ad) objects:</p>" +
-      "<pre>splongget-qc pipeline --config SPLONGGET_pipeline_runs/&lt;S&gt;/sample.sh --html\n" +
-      "splongget-qc build --sample S1 --rna rna.rds --atac atac.rds --coords coords_S1.txt --html\n" +
-      "splongget-qc build --sample S1 --rna rna.h5ad                      # RNA only\n" +
-      "splongget-qc build --sample S1 --atac atac.rds --mad 5             # ATAC only, ±5 MAD marks</pre>" +
-      "<p>RNA only, ATAC only, or both; Trekker positions optional. See the repository README for options.</p></div>";
+      "<p>Make a bundle with the <code>cellqc</code> builder, from your own Seurat/Signac (.rds), AnnData (.h5ad) or per-cell table, or from a SPLONGGET pipeline run:</p>" +
+      "<pre>cellqc build --sample S1 --rna rna.rds --atac atac.rds --coords coords_S1.txt --html\n" +
+      "cellqc build --sample S1 --rna rna.h5ad                # RNA only\n" +
+      "cellqc build --sample S1 --atac atac.rds --mad 5       # ATAC only, ±5 MAD marks\n" +
+      "cellqc pipeline --config SPLONGGET_pipeline_runs/&lt;S&gt;/sample.sh --html</pre>" +
+      "<p>RNA only, ATAC only, or both; spatial positions optional. See github.com/ljwharbers/cellqc-explorer for options.</p></div>";
   }
   function loadFiles(files) {
     var list = Array.prototype.slice.call(files || []); if (!list.length) return;
@@ -589,7 +589,7 @@ if (typeof module !== "undefined") module.exports = QC;
         .catch(function (e) { errs.push(f.name + ": " + e.message); });
     })).then(function () {
       if (last) selectSample(last);
-      if (errs.length) $("note").textContent = "Could not load " + errs.join("; ") + ". Bundles come from the splongget-qc builder.";
+      if (errs.length) $("note").textContent = "Could not load " + errs.join("; ") + ". Bundles come from the cellqc builder.";
     });
   }
   function boot() {
@@ -837,7 +837,7 @@ if (typeof module !== "undefined") module.exports = QC;
     return knobLines();
   }
   function knobLines() {
-    var out = ["# " + S.sample + " — thresholds from the SPLONGGET QC explorer"];
+    var out = ["# " + S.sample + " — thresholds from the Cell QC Explorer"];
     S.crit.forEach(function (c) {
       var lo = st.lo[c.key], hi = st.hi[c.key];
       if (c.knob && (c.knob[0] || c.knob[1])) {

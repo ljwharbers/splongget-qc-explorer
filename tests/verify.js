@@ -1,9 +1,9 @@
-// Runs the page's own filter core (<script id="qc-core"> in splongget_qc/viewer/index.html) on the synthetic bundles
+// Runs the page's own filter core (<script id="qc-core"> in cellqc/viewer/index.html) on the synthetic bundles
 // from make_fixtures.py and compares per-nucleus verdicts with the numpy ones in tests/out/expected.json.
 // Usage: node tests/verify.js [bundle.json ...]   (extra bundles are only decoded and evaluated: a smoke test)
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const ROOT = path.join(__dirname, "..");
-const html = fs.readFileSync(path.join(ROOT, "splongget_qc/viewer/index.html"), "utf8");
+const html = fs.readFileSync(path.join(ROOT, "cellqc/viewer/index.html"), "utf8");
 const core = html.match(/<script id="qc-core">([\s\S]*?)<\/script>/)[1];
 const ctx = { module: { exports: {} }, Buffer, atob: undefined }; vm.createContext(ctx); vm.runInContext(core, ctx);
 const QC = ctx.module.exports;

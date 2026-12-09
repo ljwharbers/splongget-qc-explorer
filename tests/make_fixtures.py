@@ -88,7 +88,7 @@ def write_h5ad(df, path, emb=None):
 
 
 def cli(*a):
-    cmd = [sys.executable, "-m", "splongget_qc", *map(str, a)]
+    cmd = [sys.executable, "-m", "cellqc", *map(str, a)]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:
         sys.exit(f"FAILED: {' '.join(cmd)}\n{r.stderr}")
@@ -175,7 +175,7 @@ expected["multiome"] = {"default": {"kept": (passes(m4, TH4, set(rna_table(b4[:1
                         "rna_mode": {"kept": passes(m4, TH4, {"nFeature_RNA"}).astype(int).tolist()}}
 
 # .rds export cache: same basename in two folders -> two cache files
-from splongget_qc.readers import cache_name  # noqa: E402
+from cellqc.readers import cache_name  # noqa: E402
 for d in ("s1", "s2"):
     (INP / d).mkdir(exist_ok=True)
     (INP / d / "seurat.rds").write_bytes(d.encode())
