@@ -29,7 +29,9 @@ if (!extra.length) {
   check(diff(ev, E.full.strict.kept) === 0, `preset 'strict': diff ${diff(ev, E.full.strict.kept)}`);
   const pr = QC.toPreset(S, st, "x"); check(pr.thresholds.nCount_RNA[0] === 4000 && pr.pos === "noamb", "toPreset round trip");
   const kt = QC.keptTable(S, st, ev).trim().split("\n");
-  check(kt.length === S.n + 1 && kt[0].split("\t").join(",") === "barcode,kept,has_rna,rna_pass,has_atac,atac_pass,pos_pass,failed", "keptTable header/rows");
+  check(kt.length === S.n + 1 && kt[0].split("\t").join(",") === "barcode,kept,has_rna,rna_pass,has_atac,atac_pass,pos_pass,failed", "keptTable header/rows (TSV)");
+  const kc = QC.keptTable(S, st, ev, ",").trim().split("\n");
+  check(kc.length === S.n + 1 && kc[0] === "barcode,kept,has_rna,rna_pass,has_atac,atac_pass,pos_pass,failed" && kc.every(l => l.split(",").length === 8), "keptTable CSV (as downloaded)");
   check(S.toggles.length === 2 && S.toggles.every(t => t.mod === "rna"), "two RNA toggles (flag + doublet)");
   st = QC.defaultState(S); st.tog.my_flag = true; ev = QC.evaluate(S, st);
   check(ev.kept.reduce((a, b) => a + b, 0) < E.full.default.kept.reduce((a, b) => a + b, 0), "flag toggle removes nuclei");

@@ -84,6 +84,8 @@ DOUBLET_CLASS = [("doublet_class", ["doublet"]), ("scDblFinder.class", ["doublet
 
 # embeddings: preferred reduction / obsm names per modality (first present wins; matched case-insensitively)
 EMBEDDINGS = {
-    "rna": ["umap.rna", "rna.umap", "umap_rna", "rnaumap", "x_umap_rna", "umap", "x_umap", "ref.umap"],
-    "atac": ["umap.atac", "atac.umap", "umap_atac", "atacumap", "x_umap_atac", "umap", "x_umap", "umap_lsi"],
+    "rna": ["umap.rna", "rna.umap", "umap_rna", "rna_umap", "rnaumap", "x_umap_rna", "umap", "x_umap", "ref.umap",
+            "wnn.umap", "wnnumap", "umap.wnn", "x_umap_wnn"],
+    "atac": ["umap.atac", "atac.umap", "umap_atac", "atac_umap", "atacumap", "x_umap_atac", "umap", "x_umap", "umap_lsi",
+             "wnn.umap", "wnnumap", "umap.wnn", "x_umap_wnn"],
 }

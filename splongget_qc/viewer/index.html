@@ -473,14 +473,15 @@ var QC = (function () {
     if (S.both) { p.mode = st.mode; p.missing = st.missing; }
     return p;
   }
-  // per-nucleus verdict table (TSV text) for applying the filter elsewhere
-  function keptTable(S, st, ev) {
+  // per-nucleus verdict table (TSV by default; sep "," for CSV) for applying the filter elsewhere
+  function keptTable(S, st, ev, sep) {
+    sep = sep || "\t";
     var cols = ["barcode", "kept"];
     if (S.mods.rna) cols.push("has_rna", "rna_pass");
     if (S.mods.atac) cols.push("has_atac", "atac_pass");
     if (S.posFilter) cols.push("pos_pass");
     cols.push("failed");
-    var lines = [cols.join("\t")];
+    var lines = [cols.join(sep)];
     for (var i = 0; i < S.n; i++) {
       var f = [];
       S.crit.forEach(function (c) { if (ev.fails[c.key][i]) f.push(c.key); });
@@ -491,7 +492,7 @@ var QC = (function () {
       if (S.mods.atac) row.push(S.hasAtac[i] === 1 ? 1 : 0, S.hasAtac[i] === 1 ? ev.atacPass[i] : "NA");
       if (S.posFilter) row.push(ev.posPass[i]);
       row.push(f.join(";"));
-      lines.push(row.join("\t"));
+      lines.push(row.join(sep));
     }
     return lines.join("\n") + "\n";
   }
@@ -556,7 +557,9 @@ if (typeof module !== "undefined") module.exports = QC;
   // ---------- data loading ----------
   function addBundle(b) {
     var s = QC.decode(b);
-    if (!SAMPLES[s.sample]) ORDER.push(s.sample);
+    // two bundles with the same sample name (e.g. two builds) are both kept: the later one becomes "name (2)"
+    if (SAMPLES[s.sample]) { var k = 2; while (SAMPLES[s.sample + " (" + k + ")"]) k++; s.sample = s.sample + " (" + k + ")"; }
+    ORDER.push(s.sample);
     SAMPLES[s.sample] = s;
     $("sample").innerHTML = ORDER.map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + "</option>"; }).join("");
     showEmpty(false);
@@ -593,8 +596,10 @@ if (typeof module !== "undefined") module.exports = QC;
     readCss();
     var emb = document.getElementById("embedded-bundles");
     if (emb) {
-      JSON.parse(emb.textContent).forEach(addBundle);
-      if (ORDER.length) { pickInitial(); return; }
+      var errs = [];
+      JSON.parse(emb.textContent).forEach(function (b, j) { try { addBundle(b); } catch (e) { errs.push("bundle " + (j + 1) + ": " + e.message); } });
+      if (ORDER.length) { pickInitial(); if (errs.length) $("note").textContent = "Skipped " + errs.join("; "); return; }
+      if (errs.length) { showEmpty(true, "Skipped " + errs.join("; ")); return; }
     }
     if (location.protocol === "file:") { showEmpty(true); return; }
     // served over http: an optional data/index.json lists bundles next to the page
@@ -733,7 +738,7 @@ if (typeof module !== "undefined") module.exports = QC;
       '<pre class="knobs" id="knobs"></pre><div class="actions">' +
       '<button type="button" class="btn primary" id="copy">Copy</button>' +
       '<button type="button" class="btn" id="dl-preset">Download preset</button>' +
-      '<button type="button" class="btn" id="dl-kept" title="barcode, kept, per-modality pass, failed criteria">Download kept barcodes (TSV)</button></div>' +
+      '<button type="button" class="btn" id="dl-kept" title="barcode, kept, per-modality pass, failed criteria (CSV)">Download kept barcodes</button></div>' +
       '<div class="toast" id="toast"></div></div></section>';
     $("rail").innerHTML = h;
     S.crit.forEach(function (c) {
@@ -788,7 +793,7 @@ if (typeof module !== "undefined") module.exports = QC;
       download(S.sample + "_qc_preset.json", JSON.stringify(QC.toPreset(S, st, "custom"), null, 1) + "\n", "application/json");
     });
     $("dl-kept").addEventListener("click", function () {
-      download(S.sample + "_qc_kept.tsv", QC.keptTable(S, st, ev), "text/tab-separated-values");
+      download(S.sample + "_qc_kept.csv", QC.keptTable(S, st, ev, ","), "text/csv");
     });
   }
   // In a claude.ai artifact, downloads go through the platform's "downloads" capability; elsewhere (a local file) a plain link.

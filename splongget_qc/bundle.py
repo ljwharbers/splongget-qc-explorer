@@ -99,8 +99,8 @@ def make_bundle(sample, rna=None, atac=None, *, rna_emb=None, atac_emb=None, spa
     R = rna.reindex(bcs) if rna is not None else None
     A = atac.reindex(bcs) if atac is not None else None
     F = {"rna": R, "atac": A}
-    has_rna = np.isin(bcs, rna.index) if rna is not None else np.zeros(n, bool)
-    has_atac = np.isin(bcs, atac.index) if atac is not None else np.zeros(n, bool)
+    has_rna = pd.Index(bcs).isin(rna.index) if rna is not None else np.zeros(n, bool)  # hash lookup; np.isin on strings is ~quadratic
+    has_atac = pd.Index(bcs).isin(atac.index) if atac is not None else np.zeros(n, bool)
     if mods["rna"] and mods["atac"]:
         both = int((has_rna & has_atac).sum())
         log(f"{sample}: {n} nuclei; RNA {has_rna.sum()}, ATAC {has_atac.sum()}, both {both}")
@@ -155,6 +155,13 @@ def make_bundle(sample, rna=None, atac=None, *, rna_emb=None, atac_emb=None, spa
 
     # --- embeddings
     embs = []
+    if rna_emb and atac_emb and rna is atac and tuple(rna_emb[1:]) == tuple(atac_emb[1:]):
+        # one joint embedding (e.g. wnn.umap) picked for both modalities: show it once
+        name, a, b = rna_emb
+        cols["joint_umap_1"], cols["joint_umap_2"] = f32(R[a].values), f32(R[b].values)
+        embs.append({"title": "Joint UMAP", "sub": name, "x": "joint_umap_1", "y": "joint_umap_2", "mod": "rna"})
+        log(f"joint embedding for both modalities: {name}")
+        rna_emb = atac_emb = None
     for mod, emb in (("rna", rna_emb), ("atac", atac_emb)):
         if not mods[mod] or not emb:
             continue

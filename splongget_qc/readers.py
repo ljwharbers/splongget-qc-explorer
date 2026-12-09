@@ -4,6 +4,7 @@ Every reader returns a pandas DataFrame indexed by barcode (str). 2-D embeddings
 "emb:<name>:1" and "emb:<name>:2" (an .rds reduction name or an .h5ad obsm key).
 """
 import gzip
+import hashlib
 import os
 import re
 import shlex
@@ -125,13 +126,21 @@ def read_h5ad(path):
 
 
 # ---------------------------------------------------------------- rds
+def cache_name(path, reductions=None):
+    """Export file name keyed on the full path, size and mtime: two samples' "seurat.rds" never share an export."""
+    path = Path(path).resolve()
+    st = path.stat()
+    key = hashlib.sha1(f"{path}|{st.st_size}|{st.st_mtime_ns}|{','.join(reductions or [])}".encode()).hexdigest()[:12]
+    return re.sub(r"\.rds$", "", path.name, flags=re.I) + f".{key}.cells.tsv.gz"
+
+
 def read_rds(path, rscript="Rscript", cache_dir=None, reductions=None):
     """Export meta.data + embeddings with export_seurat.R once, then read the TSV (cached next to the bundle)."""
     path = Path(path).resolve()
     cache_dir = Path(cache_dir or ".splongget-qc-cache")
     cache_dir.mkdir(parents=True, exist_ok=True)
-    out = cache_dir / (re.sub(r"\.rds$", "", path.name, flags=re.I) + ".cells.tsv.gz")
-    if out.exists() and out.stat().st_mtime >= path.stat().st_mtime:
+    out = cache_dir / cache_name(path, reductions)
+    if out.exists():
         log(f"{path.name}: using the cached export {out}")
     else:
         cmd = shlex.split(rscript) + [str(EXPORTER), "--rds", str(path), "--out", str(out)]

@@ -57,7 +57,8 @@ spatial columns. Run it first on objects you have not used before.
 
 **Memory:** `.rds` files are exported through R once (`readRDS` needs about 2–3× the file size in RAM, e.g. ~10 GB for a
 4 GB Signac object). Run that step in a batch job, not on a login node. The export is cached in
-`<out-dir>/.splongget-qc-cache/`, so later runs with other options are fast.
+`<out-dir>/.splongget-qc-cache/` (or `--cache-dir`), keyed on the file's full path, size and modification time and on
+the reductions asked for. Later runs with other options are fast, and a changed or different object is re-exported.
 
 ## Using the page
 
@@ -76,7 +77,7 @@ spatial columns. Run it first on objects you have not used before.
 - **Export** (Thresholds card):
   - `sample.sh` lines (pipeline bundles), or a **preset JSON** that `--preset` reads back.
   - An **R filter** expression on your `meta.data` column names.
-  - **Download kept barcodes (TSV)**: barcode, kept, per-modality pass, and the criteria each nucleus failed.
+  - **Download kept barcodes** (CSV): barcode, kept, per-modality pass, and the criteria each nucleus failed.
 - **Missing values.** A nucleus with a missing (NaN) value fails a metric only when that metric has a limit.
 - **Embeddings** are fixed; removing nuclei does not re-embed.
 
@@ -95,7 +96,7 @@ spatial columns. Run it first on objects you have not used before.
 | `--rna-umap NAME` / `--atac-umap NAME` | Reduction (`.rds`) or obsm key (`.h5ad`), or `COL1,COL2`, or `none`. |
 | `--coords FILE` | Trekker `coords_<S>.txt` (`cell_bc x_um y_um number_clusters`) or any barcode,x,y table. |
 | `--no-flip-y` | Keeps the y axis as is. By default y is negated, as the SPLONGGET stage-3 overlays do. |
-| `--strip-suffix '-1$'`, `--atac-barcode-map map.tsv` | Brings RNA and ATAC barcodes into one space. |
+| `--strip-suffix='-1$'` (with `=`), `--atac-barcode-map map.tsv` | Brings RNA and ATAC barcodes into one space. |
 | `--rscript 'micromamba run -n r Rscript'` | How to call R (or set `SPLONGGET_QC_RSCRIPT`). |
 
 Recognised metric names are listed in `splongget_qc/catalog.py`. They cover:
@@ -151,8 +152,10 @@ The page also reads the original schema-1 bundles of the first SPLONGGET QC expl
 python tests/make_fixtures.py   # synthetic inputs of every shape -> bundles via the CLI + numpy verdicts
 node tests/verify.js            # the page's own filter core (<script id="qc-core">) must reproduce them
 node tests/verify.js some.json  # smoke-test any bundle
+node tests/ui_smoke.js          # runs the UI script against a stub DOM: every sample, mode, toggle, preset, export
+node tests/ui_smoke.js a.json b.json   # the same on your own bundles
 ```
 
 The filter logic lives in `<script id="qc-core">` in `splongget_qc/viewer/index.html` and is pure JavaScript, so node
-runs exactly the code the browser runs. The UI script below it is not exercised by the tests: open the page after any
-UI change.
+runs exactly the code the browser runs. `ui_smoke.js` drives the UI script with a stub DOM, so it catches exceptions
+and wrong counts but not layout or drawing: open the page in a browser after any UI change.

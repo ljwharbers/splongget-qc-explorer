@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 OUT = ROOT / "tests" / "out"
 INP, BUN = OUT / "inputs", OUT / "bundles"
 for d in (INP, BUN):
@@ -172,6 +173,13 @@ cli("build", "--sample", "multiome", "--rna", INP / "multiome.tsv", "--atac", IN
     "--no-doublet-toggle", "--reference", "rna:my_flag:my QC flag", "--out-dir", BUN)
 expected["multiome"] = {"default": {"kept": (passes(m4, TH4, set(rna_table(b4[:1]).columns)) & passes(m4, TH4, set(atac_table(b4[:1]).columns))).astype(int).tolist()},
                         "rna_mode": {"kept": passes(m4, TH4, {"nFeature_RNA"}).astype(int).tolist()}}
+
+# .rds export cache: same basename in two folders -> two cache files
+from splongget_qc.readers import cache_name  # noqa: E402
+for d in ("s1", "s2"):
+    (INP / d).mkdir(exist_ok=True)
+    (INP / d / "seurat.rds").write_bytes(d.encode())
+assert cache_name(INP / "s1" / "seurat.rds") != cache_name(INP / "s2" / "seurat.rds"), "rds cache collides across folders"
 
 # data-free page
 cli("html", "--out", OUT / "viewer.html")

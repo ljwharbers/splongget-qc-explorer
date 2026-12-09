@@ -121,6 +121,8 @@ def cmd_build(args):
         new = atac.index.map(lambda b: mp.get(b, b))
         log(f"--atac-barcode-map: translated {int((new != atac.index).sum())} of {len(atac)} ATAC barcodes")
         atac.index = new
+        if atac.index.has_duplicates:
+            raise SystemExit(f"--atac-barcode-map maps {int(atac.index.duplicated().sum())} ATAC barcodes onto barcodes already used")
     frames = {"rna": rna, "atac": atac}
     rna_emb = readers.pick_embedding(rna, "rna", args.rna_umap) if rna is not None and args.rna_umap != "none" else None
     atac_emb = readers.pick_embedding(atac, "atac", args.atac_umap) if atac is not None and args.atac_umap != "none" else None
@@ -253,7 +255,7 @@ def main(argv=None):
     p.add_argument("--rna-umap", help="RNA embedding: reduction / obsm name, or 'COL1,COL2', or 'none'")
     p.add_argument("--atac-umap", help="ATAC embedding: reduction / obsm name, or 'COL1,COL2', or 'none'")
     p.add_argument("--barcode-col", help="barcode column of .tsv/.csv inputs (default: barcode/cell/cell_bc/first column)")
-    p.add_argument("--strip-suffix", help="regex removed from every barcode, e.g. '-1$'")
+    p.add_argument("--strip-suffix", help="regex removed from every barcode; write it with '=', e.g. --strip-suffix='-1$'")
     p.add_argument("--atac-barcode-map", help="two-column table: ATAC barcode -> RNA barcode")
     p.add_argument("--metric", action="append", default=[], help="[rna:|atac:]col[:label][:log]  extra QC metric slider; repeatable")
     p.add_argument("--exclude-metric", action="append", default=[], help="recognised metric to leave out; repeatable")
