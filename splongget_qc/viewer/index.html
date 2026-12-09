@@ -1,0 +1,1326 @@
+<title>SPLONGGET QC Explorer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
+<style>
+/* Layout: instrument console. Controls in a fixed left rail of slider cards with
+   per-metric histograms; plots in a responsive grid on the right; summary strip on top. */
+:root {
+  --bg: #f3f5f8;
+  --panel: #ffffff;
+  --ink: #16191d;
+  --ink-2: #5a626e;
+  --ink-3: #8a919c;
+  --line: #e1e5ea;
+  --line-strong: #c9cfd7;
+  --kept: #257de0;
+  --removed: #b4bac4;
+  --hl: #f47230;
+  --atac-only: #00b894;
+  --both-fail: #3f4650;
+  --zone: rgba(22, 25, 29, 0.06);
+  --good: #0aac23;
+  --warn: #c98a00;
+  --cat-1: #257de0; --cat-2: #f47230; --cat-3: #00b894; --cat-4: #f2a600;
+  --cat-5: #ee7fac; --cat-6: #008a17; --cat-7: #6a4ce2; --cat-8: #ec4647;
+  --seq-lo: #cce3fd; --seq-mid: #519ced; --seq-hi: #0e3d7e;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-head: "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1013; --panel: #171a1e; --ink: #eceef1; --ink-2: #a0a7b2; --ink-3: #6f7782;
+    --line: #262b31; --line-strong: #363c44;
+    --kept: #338ced; --removed: #464c55; --hl: #e76624; --atac-only: #00a888; --both-fail: #b8bec7;
+    --zone: rgba(236, 238, 241, 0.06); --good: #0aac23; --warn: #fbb315;
+    --cat-1: #338ced; --cat-2: #e76624; --cat-3: #00a888; --cat-4: #d28e05;
+    --cat-5: #e24d8b; --cat-6: #0aac23; --cat-7: #9887ef; --cat-8: #eb6263;
+    --seq-lo: #0f4a96; --seq-mid: #338ced; --seq-hi: #cce3fd;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1013; --panel: #171a1e; --ink: #eceef1; --ink-2: #a0a7b2; --ink-3: #6f7782;
+  --line: #262b31; --line-strong: #363c44;
+  --kept: #338ced; --removed: #464c55; --hl: #e76624; --atac-only: #00a888; --both-fail: #b8bec7;
+  --zone: rgba(236, 238, 241, 0.06); --good: #0aac23; --warn: #fbb315;
+  --cat-1: #338ced; --cat-2: #e76624; --cat-3: #00a888; --cat-4: #d28e05;
+  --cat-5: #e24d8b; --cat-6: #0aac23; --cat-7: #9887ef; --cat-8: #eb6263;
+  --seq-lo: #0f4a96; --seq-mid: #338ced; --seq-hi: #cce3fd;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 16px 32px;
+}
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--kept); outline-offset: 2px; }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* ---- header ---- */
+.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; margin-bottom: 14px; }
+.brand h1 { font-family: var(--font-head); font-weight: 600; font-size: 22px; letter-spacing: 0.01em; margin: 0; text-wrap: balance; }
+.brand p { margin: 2px 0 0; color: var(--ink-2); font-size: 13px; max-width: 70ch; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.field { display: flex; flex-direction: column; gap: 3px; }
+.field > span { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-2); }
+.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; background: var(--panel); }
+.seg button { border: 0; background: transparent; padding: 5px 10px; cursor: pointer; font-size: 13px; white-space: nowrap; }
+.seg button + button { border-left: 1px solid var(--line-strong); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+select { background: var(--panel); border: 1px solid var(--line-strong); border-radius: 6px; padding: 5px 8px; font-size: 13px; max-width: 100%; }
+.filebtn { border: 1px dashed var(--line-strong); border-radius: 6px; padding: 5px 10px; cursor: pointer; font-size: 13px; color: var(--ink-2); background: transparent; }
+
+/* ---- summary strip ---- */
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 14px; }
+.stat { background: var(--panel); padding: 10px 14px; min-width: 0; }
+.stat .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-2); }
+.stat .v { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 22px; font-weight: 500; line-height: 1.2; }
+.stat .v small { font-size: 13px; color: var(--ink-2); font-weight: 400; }
+.stat .s { font-size: 12px; color: var(--ink-2); }
+.stat.primary .v { color: var(--kept); }
+.check { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.check.ok { color: var(--good); }
+.check.diff { color: var(--warn); }
+.note { font-size: 12.5px; color: var(--ink-2); margin: -4px 0 14px; max-width: 120ch; }
+
+/* ---- main layout ---- */
+.layout { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+.rail { position: sticky; top: env(safe-area-inset-top, 0px); max-height: calc(100vh - 24px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 2px; }
+@media (max-width: 900px) { .rail { position: static; max-height: none; } }
+.group { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.group > header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 10px 12px 6px; border-bottom: 1px solid var(--line); }
+.group > header h2 { font-family: var(--font-head); font-size: 15px; font-weight: 600; margin: 0; letter-spacing: 0.02em; }
+.group > header .meta { font-size: 12px; color: var(--ink-2); }
+.crit { padding: 8px 12px 10px; border-bottom: 1px solid var(--line); }
+.crit:last-child { border-bottom: 0; }
+.crit .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.crit .name { font-weight: 500; font-size: 13px; }
+.crit .name .knob { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-3); display: block; font-weight: 400; }
+.crit .fails { font-size: 11.5px; color: var(--ink-2); text-align: right; white-space: nowrap; }
+.crit .fails b { font-weight: 500; color: var(--ink); }
+.crit canvas.hist { display: block; width: 100%; height: 46px; margin-top: 4px; }
+.dual { position: relative; height: 22px; margin-top: -2px; }
+.dual input[type=range] { position: absolute; left: 0; right: 0; top: 0; width: 100%; height: 22px; margin: 0; background: none; pointer-events: none; -webkit-appearance: none; appearance: none; }
+.dual input[type=range]::-webkit-slider-runnable-track { height: 22px; background: transparent; }
+.dual input[type=range]::-moz-range-track { height: 22px; background: transparent; }
+.dual input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 14px; height: 20px; border-radius: 3px; background: var(--panel); border: 2px solid var(--ink); cursor: ew-resize; margin-top: 1px; }
+.dual input[type=range]::-moz-range-thumb { pointer-events: auto; width: 10px; height: 16px; border-radius: 3px; background: var(--panel); border: 2px solid var(--ink); cursor: ew-resize; }
+.dual .track { position: absolute; left: 7px; right: 7px; top: 10px; height: 2px; background: var(--line-strong); border-radius: 1px; }
+.dual .fill { position: absolute; top: 10px; height: 2px; background: var(--kept); }
+.bounds { display: flex; justify-content: space-between; gap: 8px; margin-top: 2px; }
+.bounds input { width: 92px; font-family: var(--font-mono); font-size: 12px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 4px; background: transparent; font-variant-numeric: tabular-nums; }
+.bounds input:last-child { text-align: right; }
+.bounds input::placeholder { color: var(--ink-3); }
+.toggles { padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); }
+.toggles label { display: flex; gap: 8px; align-items: baseline; font-size: 13px; cursor: pointer; }
+.toggles label .c { margin-left: auto; font-size: 11.5px; color: var(--ink-2); }
+.posclass { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 12px 0; font-size: 12px; color: var(--ink-2); }
+.posclass i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+.posclass b { font-weight: 500; color: var(--ink); }
+.posopts { border: 0; margin: 0; padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 6px; }
+.posopts label { display: flex; gap: 8px; align-items: baseline; font-size: 13px; cursor: pointer; }
+.posopts label small { display: block; color: var(--ink-2); font-size: 11.5px; }
+.posopts label .c { margin-left: auto; font-size: 11.5px; color: var(--ink-2); white-space: nowrap; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { border: 1px solid var(--line-strong); background: var(--panel); border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
+.btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn:hover { border-color: var(--ink-2); }
+pre.knobs { margin: 0; padding: 10px 12px; font-family: var(--font-mono); font-size: 11.5px; line-height: 1.5; background: var(--bg); border-radius: 6px; overflow-x: auto; white-space: pre; color: var(--ink-2); }
+.toast { font-size: 12px; color: var(--good); min-height: 1em; }
+
+/* ---- plots ---- */
+.plotbar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; margin-bottom: 10px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--ink-2); align-items: center; min-height: 20px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.legend .ramp { display: inline-block; width: 120px; height: 8px; border-radius: 4px; vertical-align: 0; margin: 0 6px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px 10px; min-width: 0; }
+.panel h3 { margin: 0; font-family: var(--font-head); font-size: 14px; font-weight: 600; letter-spacing: 0.01em; display: flex; justify-content: space-between; gap: 8px; }
+.panel h3 span { font-family: var(--font-body); font-weight: 400; font-size: 12px; color: var(--ink-2); }
+.panel .cv { position: relative; width: 100%; aspect-ratio: 1 / 1; margin-top: 4px; }
+.panel .cv canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.panel.empty .cv::after { content: attr(data-empty); position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-3); font-size: 13px; text-align: center; padding: 20px; }
+.tip { position: fixed; z-index: 20; pointer-events: none; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 6px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; }
+.tip .bc { font-family: var(--font-mono); font-weight: 500; }
+.tip table { border-collapse: collapse; margin-top: 4px; }
+.tip td { padding: 0 8px 0 0; font-variant-numeric: tabular-nums; }
+.tip td:last-child { font-family: var(--font-mono); text-align: right; padding: 0; }
+.tip .bad { color: var(--hl); }
+.loading { padding: 40px; text-align: center; color: var(--ink-2); }
+footer { margin-top: 18px; font-size: 12px; color: var(--ink-3); max-width: 120ch; }
+footer code { font-family: var(--font-mono); font-size: 11.5px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.empty-state { background: var(--panel); border: 1px dashed var(--line-strong); border-radius: 10px; padding: 28px 28px 22px; max-width: 760px; margin: 24px auto; }
+.empty-state h2 { font-family: var(--font-head); font-size: 18px; margin: 0 0 6px; }
+.empty-state p, .empty-state li { color: var(--ink-2); font-size: 13.5px; }
+.empty-state code, .empty-state pre { font-family: var(--font-mono); font-size: 12px; }
+.empty-state pre { background: var(--bg); border-radius: 6px; padding: 10px 12px; overflow-x: auto; color: var(--ink); }
+body.dragging::after { content: "Drop bundle files to open them"; position: fixed; inset: 10px; border: 2px dashed var(--kept); border-radius: 12px; background: rgba(37,125,224,.08); display: grid; place-items: center; font-size: 18px; color: var(--kept); z-index: 50; pointer-events: none; }
+.fmt { display: inline-flex; }
+[data-hide="1"] { display: none !important; }
+</style>
+
+<header class="top">
+  <div class="brand">
+    <h1 id="title">SPLONGGET QC Explorer</h1>
+    <p>Drag a threshold and watch which nuclei drop out of the histograms, QC scatters, embeddings and the spatial tile. Data stays in this browser tab; nothing is uploaded.</p>
+  </div>
+  <div class="bar">
+    <label class="field" id="f-sample"><span>Sample</span><select id="sample"></select></label>
+    <div class="field" id="f-mode"><span>Filter applies</span>
+      <div class="seg" id="mode" role="group" aria-label="Which modality's filters decide kept">
+        <button type="button" data-v="joint" aria-pressed="true">RNA + ATAC</button><button type="button" data-v="rna" aria-pressed="false">RNA only</button><button type="button" data-v="atac" aria-pressed="false">ATAC only</button>
+      </div>
+    </div>
+    <div class="field" id="f-missing"><span>Nuclei missing a modality</span>
+      <div class="seg" id="missing" role="group" aria-label="Nuclei missing a modality">
+        <button type="button" data-v="keep" aria-pressed="true">Keep</button><button type="button" data-v="drop" aria-pressed="false">Drop</button>
+      </div>
+    </div>
+    <label class="field"><span>Add a sample</span>
+      <input type="file" id="load" accept=".json,application/json" multiple hidden>
+      <button type="button" class="filebtn" id="loadbtn">Load bundle…</button>
+    </label>
+  </div>
+</header>
+
+<section class="summary" id="summary" aria-live="polite"></section>
+<p class="note" id="note"></p>
+
+<div class="layout" id="layout">
+  <aside class="rail" id="rail" aria-label="QC thresholds"></aside>
+  <main>
+    <div class="plotbar" id="plotbar">
+      <label class="field"><span>Colour by</span><select id="colour"></select></label>
+      <div class="field"><span>Removed nuclei</span>
+        <div class="seg" id="removedmode" role="group" aria-label="How removed nuclei are drawn">
+          <button type="button" data-v="fade" aria-pressed="true">Fade</button><button type="button" data-v="hide" aria-pressed="false">Hide</button>
+        </div>
+      </div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="grid" id="grid"></div>
+  </main>
+</div>
+<div id="empty" hidden></div>
+<div class="tip" id="tip" hidden></div>
+<footer id="footer"></footer>
+
+<!-- ===================== core: pure filter logic (also run by tests/verify.js under node) ===================== -->
+<script id="qc-core">
+var QC = (function () {
+  // ---------- schema 1 (the original lab bundles, no "schema" field) ----------
+  // Schema-1 bundles carry no description of themselves; these lists describe them. Schema-2 bundles
+  // (splongget-qc builder) carry metrics, toggles, panels, groups, spatial, references and presets.
+  var LEGACY_METRICS = [
+    { key: "nCount_RNA", mod: "rna", label: "UMIs per nucleus", short: "UMIs", log: true, knob: ["CDNA_QC_MIN_COUNTS", "CDNA_QC_MAX_COUNTS"] },
+    { key: "nFeature_RNA", mod: "rna", label: "Genes per nucleus", short: "genes", log: true, knob: ["CDNA_QC_MIN_GENES", "CDNA_QC_MAX_GENES"] },
+    { key: "percent.mt", mod: "rna", label: "Mitochondrial UMIs (%)", short: "% mito", knob: [null, "CDNA_QC_MAX_PERCENT_MT"] },
+    { key: "percent.ribo", mod: "rna", label: "Ribosomal UMIs (%)", knob: [null, "CDNA_QC_MAX_PERCENT_RIBO"] },
+    { key: "top20_pct", mod: "rna", label: "UMIs in top 20 genes (%)", knobNote: "±5 MAD in the pipeline, not a config knob" },
+    { key: "percent.malat1", mod: "rna", label: "MALAT1 UMIs (%)" },
+    { key: "log10GenesPerUMI", mod: "rna", label: "Complexity (log10 genes / log10 UMIs)" },
+    { key: "doublet_score", mod: "rna", label: "scDblFinder doublet score" },
+    { key: "fragments", mod: "atac", label: "Fragments per nucleus", short: "fragments", log: true, knob: ["ATAC_QC_MIN_FRAGMENTS", null] },
+    { key: "nCount_ATAC", mod: "atac", label: "Fragments in peaks", short: "in-peak fragments", log: true, knob: ["ATAC_QC_MIN_COUNTS", "ATAC_QC_MAX_COUNTS"] },
+    { key: "pct_reads_in_peaks", mod: "atac", label: "FRiP (%)", short: "FRiP %", knob: ["ATAC_QC_MIN_FRIP", null] },
+    { key: "TSS.enrichment", mod: "atac", label: "TSS enrichment", short: "TSSe", knob: ["ATAC_QC_MIN_TSS", null] },
+    { key: "nucleosome_signal", mod: "atac", label: "Nucleosome signal", knob: [null, "ATAC_QC_MAX_NUCLEOSOME"] },
+    { key: "blacklist_ratio", mod: "atac", label: "Blacklist ratio" },
+    { key: "frac_mito", mod: "atac", label: "Mitochondrial fragments (fraction)" },
+    { key: "frac_dup", mod: "atac", label: "Duplicate fragments (fraction)" }
+  ];
+  var LEGACY_TOGGLES = [
+    { key: "malat1", mod: "rna", col: "malat1_sct_flag", src: "outlier_malat1_sct", label: "Drop low-MALAT1 nuclei (SCT flag)", def: true, match: "flag" },
+    { key: "doublet", mod: "rna", col: "doublet_class", label: "Drop scDblFinder doublets", def: false, match: { levels: ["doublet"] } }
+  ];
+  function upgrade(b) {
+    var lr = !!b.long_read;
+    var metrics = LEGACY_METRICS.map(function (m) {
+      var o = {}; for (var k in m) o[k] = m[k];
+      if (!lr) { o.knob = null; o.knobNote = "no pipeline cutoff for this channel"; }
+      else if (!o.knob && !o.knobNote) o.knobNote = "no pipeline cutoff";
+      return o;
+    });
+    var toggles = LEGACY_TOGGLES.map(function (t) { var o = {}; for (var k in t) o[k] = t[k]; o.def = lr ? t.def : false; return o; });
+    var ex = b.expected || {}, refs = [];
+    if (ex.rna != null) {
+      refs.push({ mod: "rna", col: "pipe_rna", label: "QC_outlier", count: ex.rna, when: { malat1: true } });
+      refs.push({ mod: "rna", col: "pipe_rna_step1", label: "QC_outlier_step1", count: ex.rna_step1, when: { malat1: false } });
+    }
+    if (ex.atac != null) refs.push({ mod: "atac", col: "pipe_atac", label: "ATAC_QC_outlier", count: ex.atac });
+    return {
+      title: "SPLONGGET QC Explorer", pipeline: lr,
+      modalities: { rna: true, atac: true }, metrics: metrics, toggles: toggles,
+      embeddings: [
+        { title: "RNA UMAP", sub: lr ? "SCT, Leiden 1.6" : "cellranger-arc", x: "rna_umap_1", y: "rna_umap_2", mod: "rna" },
+        { title: "ATAC UMAP", sub: lr ? "LSI 2–30" : "cellranger-arc", x: "atac_umap_1", y: "atac_umap_2", mod: "atac" }
+      ],
+      qc_panels: [
+        { title: "RNA depth", sub: "UMIs × genes", x: "nCount_RNA", y: "nFeature_RNA", xlog: true, ylog: true, mod: "rna" },
+        { title: "RNA mitochondrial", sub: "UMIs × % mito", x: "nCount_RNA", y: "percent.mt", xlog: true, mod: "rna" },
+        { title: "ATAC signal", sub: "fragments × TSS enrichment", x: "fragments", y: "TSS.enrichment", xlog: true, mod: "atac" },
+        { title: "ATAC peaks", sub: "in-peak fragments × FRiP", x: "nCount_ATAC", y: "pct_reads_in_peaks", xlog: true, mod: "atac" }
+      ],
+      groups: [{ col: "celltypist", label: "CellTypist label" }, { col: "rna_cluster", label: "RNA cluster" }, { col: "atac_cluster", label: "ATAC cluster" },
+        { col: "phase", label: "Cell-cycle phase" }, { col: "doublet_class", label: "scDblFinder class" }],
+      spatial: { title: "Trekker tile", sub: "µm, positioned nuclei, y as in stage-3 overlays", unit: "um", has_clusters: true, src_clusters: "number_sp_clusters" },
+      references: refs, presets: [], tooltip: ["nCount_RNA", "nFeature_RNA", "percent.mt", "fragments", "TSS.enrichment", "pct_reads_in_peaks"]
+    };
+  }
+  function normalise(b) {
+    var sp = b.spatial || null;
+    return {
+      title: b.title || "SPLONGGET QC Explorer", pipeline: !!b.pipeline,
+      modalities: { rna: !!(b.modalities && b.modalities.rna), atac: !!(b.modalities && b.modalities.atac) },
+      metrics: b.metrics || [], toggles: b.toggles || [], embeddings: b.embeddings || [], qc_panels: b.qc_panels || [],
+      groups: b.groups || [], spatial: sp, references: b.references || [], presets: b.presets || [], tooltip: b.tooltip || null
+    };
+  }
+
+  function b64bytes(b64) {
+    if (typeof atob === "function") {
+      var bin = atob(b64), n = bin.length, u = new Uint8Array(n);
+      for (var i = 0; i < n; i++) u[i] = bin.charCodeAt(i);
+      return u;
+    }
+    return new Uint8Array(Buffer.from(b64, "base64"));
+  }
+  function filled(n, v) { var a = new Float32Array(n); if (v) a.fill(v); return a; }
+  function decode(bundle) {
+    if (!bundle || !bundle.cols || !bundle.sample || !bundle.n) throw new Error("not a QC explorer bundle (needs sample, n and cols)");
+    if (bundle.schema != null && bundle.schema > 2) throw new Error("bundle schema " + bundle.schema + " is newer than this page (2); get the page from the same splongget-qc version");
+    var cols = {}, n = bundle.n;
+    Object.keys(bundle.cols).forEach(function (k) {
+      var c = bundle.cols[k], u = b64bytes(c.b64);
+      if (c.t === "f32") {
+        if (u.byteOffset % 4) u = new Uint8Array(u);   // Float32Array needs 4-byte alignment
+        cols[k] = new Float32Array(u.buffer, u.byteOffset, u.byteLength / 4);
+      } else cols[k] = { levels: c.levels, codes: u };
+      var len = c.t === "f32" ? cols[k].length : cols[k].codes.length;
+      if (len !== n) throw new Error("column " + k + " has " + len + " values, expected " + n);
+    });
+    var spec = bundle.schema >= 2 ? normalise(bundle) : upgrade(bundle);
+    var S = { sample: bundle.sample, n: n, bundle: bundle, spec: spec, cols: cols, barcodes: bundle.barcodes, mods: spec.modalities };
+    S.both = S.mods.rna && S.mods.atac;
+    S.hasRna = cols.has_rna || filled(n, S.mods.rna ? 1 : 0);
+    S.hasAtac = cols.has_atac || filled(n, S.mods.atac ? 1 : 0);
+    S.crit = spec.metrics.filter(function (c) { return S.mods[c.mod] && cols[c.key] instanceof Float32Array; });
+    S.toggles = spec.toggles.filter(function (t) { return S.mods[t.mod] && cols[t.col] !== undefined; });
+    S.hasSpatial = !!spec.spatial && cols.spatial_x instanceof Float32Array && cols.spatial_y instanceof Float32Array;
+    S.nsp = S.hasSpatial && spec.spatial.has_clusters && cols.n_sp_clusters instanceof Float32Array ? cols.n_sp_clusters : null;
+    S.posFilter = !!S.nsp;
+    // positioned = has coordinates (and, with Trekker cluster counts, >= 1 cluster)
+    S.positioned = new Uint8Array(n);
+    if (S.hasSpatial) for (var i = 0; i < n; i++) {
+      var x = cols.spatial_x[i], y = cols.spatial_y[i];
+      S.positioned[i] = x === x && y === y && (!S.nsp || S.nsp[i] >= 1) ? 1 : 0;
+    }
+    S.refs = spec.references.filter(function (r) { return S.mods[r.mod] && cols[r.col] instanceof Float32Array; });
+    return S;
+  }
+  function has(S, mod) { return mod === "rna" ? S.hasRna : S.hasAtac; }
+  function onlyMode(S) { return S.both ? "joint" : S.mods.rna ? "rna" : "atac"; }
+  function defaultState(S) {
+    var st = { mode: onlyMode(S), missing: "keep", pos: "any", lo: {}, hi: {}, tog: {} };
+    S.crit.forEach(function (c) {
+      var d = (S.bundle.defaults || {})[c.key];
+      st.lo[c.key] = d && d[0] != null ? d[0] : null;
+      st.hi[c.key] = d && d[1] != null ? d[1] : null;
+    });
+    S.toggles.forEach(function (t) { st.tog[t.key] = !!t.def; });
+    return st;
+  }
+  // a state carried over from another sample must fit this one
+  function fitState(S, st) {
+    if (!S.both) st.mode = onlyMode(S);
+    if (!S.posFilter) st.pos = "any";
+    return st;
+  }
+  // fail array for one criterion: 1 = the nucleus has this modality, the metric has a limit, and the value is
+  // outside [lo, hi] or undefined (NaN fails a limited metric, as in the pipeline; an open metric removes no one)
+  function critFail(S, c, lo, hi, out) {
+    var x = S.cols[c.key], hv = has(S, c.mod), n = S.n, limited = lo != null || hi != null;
+    out = out || new Uint8Array(n);
+    for (var i = 0; i < n; i++) {
+      if (hv[i] !== 1 || !limited) { out[i] = 0; continue; }
+      var v = x[i];
+      out[i] = (v !== v) || (lo != null && v < lo) || (hi != null && v > hi) ? 1 : 0;
+    }
+    return out;
+  }
+  // toggle test: "flag" = column value 1 (a boolean flag); {levels: [...]} = categorical level in the list
+  function togTest(S, t, i) {
+    var c = S.cols[t.col];
+    if (t.match && t.match.levels) { var code = c.codes[i]; return code !== 255 && t.match.levels.indexOf(c.levels[code]) >= 0; }
+    if (t.match && t.match.level) { var cd = c.codes[i]; return cd !== 255 && c.levels[cd] === t.match.level; }
+    return c[i] === 1;
+  }
+  function togFail(S, t, on, out) {
+    var n = S.n, hv = has(S, t.mod); out = out || new Uint8Array(n);
+    for (var i = 0; i < n; i++) out[i] = on && hv[i] === 1 && togTest(S, t, i) ? 1 : 0;
+    return out;
+  }
+  // Full evaluation. Returns per-criterion fail arrays, per-modality fail counts, and the kept mask.
+  function evaluate(S, st, cache) {
+    cache = cache || {};
+    var n = S.n, fails = {}, rnaF = new Uint8Array(n), atacF = new Uint8Array(n);
+    S.crit.forEach(function (c) {
+      var k = c.key + "|" + st.lo[c.key] + "|" + st.hi[c.key];
+      var f = cache[k] || (cache[k] = critFail(S, c, st.lo[c.key], st.hi[c.key]));
+      fails[c.key] = f;
+      var acc = c.mod === "rna" ? rnaF : atacF;
+      for (var i = 0; i < n; i++) acc[i] += f[i];
+    });
+    S.toggles.forEach(function (t) {
+      var k = "tog|" + t.key + "|" + st.tog[t.key];
+      var f = cache[k] || (cache[k] = togFail(S, t, st.tog[t.key]));
+      fails["tog:" + t.key] = f;
+      var acc = t.mod === "rna" ? rnaF : atacF;
+      for (var i = 0; i < n; i++) acc[i] += f[i];
+    });
+    var keep = st.missing === "keep", mode = S.both ? st.mode : onlyMode(S), nsp = S.nsp;
+    var rnaPass = new Uint8Array(n), atacPass = new Uint8Array(n), posPass = new Uint8Array(n), kept = new Uint8Array(n);
+    for (var i = 0; i < n; i++) {
+      // an absent modality never removes anyone
+      rnaPass[i] = !S.mods.rna ? 1 : S.hasRna[i] === 1 ? (rnaF[i] === 0 ? 1 : 0) : (keep ? 1 : 0);
+      atacPass[i] = !S.mods.atac ? 1 : S.hasAtac[i] === 1 ? (atacF[i] === 0 ? 1 : 0) : (keep ? 1 : 0);
+      posPass[i] = nsp ? posOk(st.pos, nsp[i]) : 1;
+      var m = mode === "joint" ? (rnaPass[i] & atacPass[i]) : mode === "rna" ? rnaPass[i] : atacPass[i];
+      kept[i] = m & posPass[i];
+    }
+    return { fails: fails, rnaF: rnaF, atacF: atacF, rnaPass: rnaPass, atacPass: atacPass, posPass: posPass, kept: kept, mode: mode };
+  }
+  // positioning classes from Trekker's number_clusters: 0 / absent = unpositioned, 1 = confident, >= 2 = ambiguous
+  var POS = [
+    { v: "any", label: "No filter", desc: "all nuclei" },
+    { v: "pos", label: "Positioned", desc: "1 or more clusters" },
+    { v: "conf", label: "Confident only", desc: "exactly 1 cluster" },
+    { v: "noamb", label: "Unpositioned or confident", desc: "0 or 1 cluster; drops ambiguous" }
+  ];
+  function posOk(mode, p) {
+    if (mode === "any") return 1;
+    if (mode === "pos") return p >= 1 ? 1 : 0;
+    if (mode === "conf") return p === 1 ? 1 : 0;
+    if (mode === "noamb") return p >= 2 ? 0 : 1;
+    return 1;
+  }
+  function posClasses(S) {
+    var r = { none: 0, conf: 0, amb: 0 }; if (!S.nsp) return r;
+    for (var i = 0; i < S.n; i++) { var p = S.nsp[i]; if (p >= 2) r.amb++; else if (p === 1) r.conf++; else r.none++; }
+    return r;
+  }
+  function counts(S, ev) {
+    var n = S.n, r = { kept: 0, rnaHave: 0, rnaFlag: 0, atacHave: 0, atacFlag: 0, posAll: 0, posKept: 0, confAll: 0, confKept: 0 };
+    for (var i = 0; i < n; i++) {
+      if (S.positioned[i]) { r.posAll++; if (S.nsp && S.nsp[i] === 1) r.confAll++; }
+      if (ev.kept[i]) { r.kept++; if (S.positioned[i]) { r.posKept++; if (S.nsp && S.nsp[i] === 1) r.confKept++; } }
+      if (S.mods.rna && S.hasRna[i] === 1) { r.rnaHave++; if (ev.rnaF[i] > 0) r.rnaFlag++; }
+      if (S.mods.atac && S.hasAtac[i] === 1) { r.atacHave++; if (ev.atacF[i] > 0) r.atacFlag++; }
+    }
+    return r;
+  }
+  // the reference flag column that applies to a modality under the current toggles (first whose "when" matches)
+  function refFor(S, mod, st) {
+    for (var j = 0; j < S.refs.length; j++) {
+      var r = S.refs[j]; if (r.mod !== mod) continue;
+      var ok = true; for (var k in (r.when || {})) if (!!st.tog[k] !== !!r.when[k]) ok = false;
+      if (ok) return r;
+    }
+    return null;
+  }
+  // per-nucleus agreement with the reference flags shipped in the bundle (e.g. the pipeline's QC_outlier)
+  function agreement(S, ev, st) {
+    var out = {};
+    ["rna", "atac"].forEach(function (mod) {
+      var r = refFor(S, mod, st); if (!r) { out[mod] = null; return; }
+      var col = S.cols[r.col], hv = has(S, mod), F = mod === "rna" ? ev.rnaF : ev.atacF, d = 0, cnt = 0;
+      for (var i = 0; i < S.n; i++) if (hv[i] === 1) { if (col[i] === 1) cnt++; if ((F[i] > 0 ? 1 : 0) !== (col[i] === 1 ? 1 : 0)) d++; }
+      out[mod] = { name: r.label || r.col, count: r.count != null ? r.count : cnt, diff: d };
+    });
+    return out.rna || out.atac ? out : null;
+  }
+  // same value to 3 significant figures (how the export prints it) -> use the exact default instead
+  function sameShown(a, b) { return a != null && b != null && Number(a.toPrecision(3)) === Number(b.toPrecision(3)); }
+  function applyPreset(S, st, name) {
+    var p = S.spec.presets.filter(function (q) { return q.name === name; })[0]; if (!p) return null;
+    var th = p.thresholds || {};
+    S.crit.forEach(function (c) {
+      var v = th[c.key] || [null, null], d = (S.bundle.defaults || {})[c.key] || [null, null];
+      st.lo[c.key] = sameShown(v[0], d[0]) ? d[0] : v[0];
+      st.hi[c.key] = sameShown(v[1], d[1]) ? d[1] : v[1];
+    });
+    S.toggles.forEach(function (t) { st.tog[t.key] = !!(p.toggles || {})[t.key]; });
+    if (p.pos && S.posFilter) st.pos = p.pos;
+    if (p.mode && S.both) st.mode = p.mode;
+    if (p.missing && S.both) st.missing = p.missing;
+    return st;
+  }
+  // the current thresholds as a preset object (the builder's --preset reads this back)
+  function toPreset(S, st, name) {
+    var th = {};
+    S.crit.forEach(function (c) { if (st.lo[c.key] != null || st.hi[c.key] != null) th[c.key] = [st.lo[c.key], st.hi[c.key]]; });
+    var tog = {}; S.toggles.forEach(function (t) { tog[t.key] = !!st.tog[t.key]; });
+    var p = { name: name || "custom", thresholds: th, toggles: tog };
+    if (S.posFilter) p.pos = st.pos;
+    if (S.both) { p.mode = st.mode; p.missing = st.missing; }
+    return p;
+  }
+  // per-nucleus verdict table (TSV text) for applying the filter elsewhere
+  function keptTable(S, st, ev) {
+    var cols = ["barcode", "kept"];
+    if (S.mods.rna) cols.push("has_rna", "rna_pass");
+    if (S.mods.atac) cols.push("has_atac", "atac_pass");
+    if (S.posFilter) cols.push("pos_pass");
+    cols.push("failed");
+    var lines = [cols.join("\t")];
+    for (var i = 0; i < S.n; i++) {
+      var f = [];
+      S.crit.forEach(function (c) { if (ev.fails[c.key][i]) f.push(c.key); });
+      S.toggles.forEach(function (t) { if (ev.fails["tog:" + t.key][i]) f.push(t.key); });
+      if (S.posFilter && !ev.posPass[i]) f.push("positioning");
+      var row = [S.barcodes[i], ev.kept[i]];
+      if (S.mods.rna) row.push(S.hasRna[i] === 1 ? 1 : 0, S.hasRna[i] === 1 ? ev.rnaPass[i] : "NA");
+      if (S.mods.atac) row.push(S.hasAtac[i] === 1 ? 1 : 0, S.hasAtac[i] === 1 ? ev.atacPass[i] : "NA");
+      if (S.posFilter) row.push(ev.posPass[i]);
+      row.push(f.join(";"));
+      lines.push(row.join("\t"));
+    }
+    return lines.join("\n") + "\n";
+  }
+  return { POS: POS, decode: decode, defaultState: defaultState, fitState: fitState, evaluate: evaluate, counts: counts,
+    agreement: agreement, refFor: refFor, applyPreset: applyPreset, toPreset: toPreset, keptTable: keptTable,
+    posOk: posOk, posClasses: posClasses, togTest: togTest };
+})();
+if (typeof module !== "undefined") module.exports = QC;
+</script>
+
+<!-- ===================== UI ===================== -->
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var SAMPLES = {}, ORDER = [], S = null, st = null, ev = null, cache = {};
+  var active = null;      // criterion key being hovered/dragged -> highlight its failures
+  var hoverIdx = -1;      // linked hover across panels
+  var colourBy = "status", removedMode = "fade", outFmt = null;
+  var css = {};
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function idOf(k) { return String(k).replace(/[^A-Za-z0-9_-]/g, function (c) { return "_" + c.charCodeAt(0) + "_"; }); }
+
+  // ---------- formatting ----------
+  function fmt(v) {
+    if (v == null || v !== v) return "–";
+    var a = Math.abs(v);
+    if (a >= 1000) return Math.round(v).toLocaleString("en-US");
+    if (a >= 100) return v.toFixed(0);
+    if (a >= 10) return v.toFixed(1);
+    if (a >= 1) return v.toFixed(2);
+    return v.toPrecision(2);
+  }
+  function int(v) { return v.toLocaleString("en-US"); }
+  function pct(a, b) { return b ? (100 * a / b).toFixed(1) + "%" : "–"; }
+  function readCss() {
+    var cs = getComputedStyle(document.documentElement);
+    ["panel", "ink", "ink-2", "ink-3", "line", "line-strong", "kept", "removed", "hl", "atac-only", "both-fail", "zone",
+     "cat-1", "cat-2", "cat-3", "cat-4", "cat-5", "cat-6", "cat-7", "cat-8", "seq-lo", "seq-mid", "seq-hi"].forEach(function (k) {
+      css[k] = cs.getPropertyValue("--" + k).trim();
+    });
+    css.font = getComputedStyle(document.body).getPropertyValue("--font-mono") || "monospace";
+  }
+  function hexRgb(h) { h = h.replace("#", ""); if (h.length === 3) h = h.split("").map(function (c) { return c + c; }).join(""); var n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+  function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+  function rgbStr(c, al) { return "rgba(" + Math.round(c[0]) + "," + Math.round(c[1]) + "," + Math.round(c[2]) + "," + (al == null ? 1 : al) + ")"; }
+  function seqColour(t) {
+    var lo = hexRgb(css["seq-lo"]), mid = hexRgb(css["seq-mid"]), hi = hexRgb(css["seq-hi"]);
+    t = Math.max(0, Math.min(1, t));
+    return t < 0.5 ? mix(lo, mid, t * 2) : mix(mid, hi, (t - 0.5) * 2);
+  }
+  function quantiles(arr, mask, qs) {
+    var v = [];
+    for (var i = 0; i < arr.length; i++) if ((!mask || mask[i] === 1) && arr[i] === arr[i]) v.push(arr[i]);
+    if (!v.length) return qs.map(function () { return NaN; });
+    v.sort(function (a, b) { return a - b; });
+    return qs.map(function (q) { return v[Math.min(v.length - 1, Math.max(0, Math.round(q * (v.length - 1))))]; });
+  }
+  function metric(k) { return S.crit.filter(function (q) { return q.key === k; })[0] || null; }
+  function modName(m) { return m === "rna" ? "RNA" : "ATAC"; }
+
+  // ---------- data loading ----------
+  function addBundle(b) {
+    var s = QC.decode(b);
+    if (!SAMPLES[s.sample]) ORDER.push(s.sample);
+    SAMPLES[s.sample] = s;
+    $("sample").innerHTML = ORDER.map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + "</option>"; }).join("");
+    showEmpty(false);
+    return s;
+  }
+  function showEmpty(on, msg) {
+    ["layout", "summary", "f-sample", "f-mode", "f-missing"].forEach(function (id) { $(id).setAttribute("data-hide", on ? "1" : "0"); });
+    $("empty").hidden = !on;
+    if (!on) return;
+    $("note").textContent = msg || "";
+    $("footer").textContent = "";
+    $("empty").innerHTML = '<div class="empty-state"><h2>Open a QC bundle</h2>' +
+      "<p>Drop one or more bundle files (<code>&lt;sample&gt;.json</code>) anywhere on this page, or use <b>Load bundle…</b>. " +
+      "The file is read by this browser tab only; nothing is uploaded.</p>" +
+      "<p>Make a bundle with the <code>splongget-qc</code> builder, from a SPLONGGET pipeline run or from your own Seurat/Signac (.rds) or AnnData (.h5ad) objects:</p>" +
+      "<pre>splongget-qc pipeline --config SPLONGGET_pipeline_runs/&lt;S&gt;/sample.sh --html\n" +
+      "splongget-qc build --sample S1 --rna rna.rds --atac atac.rds --coords coords_S1.txt --html\n" +
+      "splongget-qc build --sample S1 --rna rna.h5ad                      # RNA only\n" +
+      "splongget-qc build --sample S1 --atac atac.rds --mad 5             # ATAC only, ±5 MAD marks</pre>" +
+      "<p>RNA only, ATAC only, or both; Trekker positions optional. See the repository README for options.</p></div>";
+  }
+  function loadFiles(files) {
+    var list = Array.prototype.slice.call(files || []); if (!list.length) return;
+    var last = null, errs = [];
+    Promise.all(list.map(function (f) {
+      return f.text().then(function (t) { var b = JSON.parse(t); addBundle(b); last = b.sample; })
+        .catch(function (e) { errs.push(f.name + ": " + e.message); });
+    })).then(function () {
+      if (last) selectSample(last);
+      if (errs.length) $("note").textContent = "Could not load " + errs.join("; ") + ". Bundles come from the splongget-qc builder.";
+    });
+  }
+  function boot() {
+    readCss();
+    var emb = document.getElementById("embedded-bundles");
+    if (emb) {
+      JSON.parse(emb.textContent).forEach(addBundle);
+      if (ORDER.length) { pickInitial(); return; }
+    }
+    if (location.protocol === "file:") { showEmpty(true); return; }
+    // served over http: an optional data/index.json lists bundles next to the page
+    fetch("data/index.json").then(function (r) { if (!r.ok) throw new Error("no data/index.json"); return r.json(); }).then(function (idx) {
+      return Promise.all(idx.map(function (e) { return fetch(e.file).then(function (r) { return r.json(); }); }));
+    }).then(function (bs) {
+      bs.forEach(addBundle);
+      if (ORDER.length) pickInitial(); else showEmpty(true);
+    }).catch(function () { showEmpty(true); });
+  }
+  function pickInitial() {
+    var want = decodeURIComponent((location.hash || "").slice(1));
+    selectSample(SAMPLES[want] ? want : ORDER[0]);
+  }
+
+  // ---------- sample selection ----------
+  var panels = [];
+  function selectSample(name) {
+    S = SAMPLES[name]; $("sample").value = name;
+    var prev = st ? { mode: st.mode, missing: st.missing, pos: st.pos } : null;
+    st = QC.defaultState(S);
+    if (prev) { st.mode = prev.mode; st.missing = prev.missing; st.pos = prev.pos; }
+    QC.fitState(S, st);
+    cache = {}; active = null; hoverIdx = -1;
+    outFmt = S.crit.some(function (c) { return c.knob && (c.knob[0] || c.knob[1]); }) ? "knobs" : "json";
+    S.range = {};
+    S.crit.forEach(function (c) {
+      var hasArr = c.mod === "rna" ? S.hasRna : S.hasAtac;
+      // log metrics span the full data; linear ones a 0.1-99.5th percentile window stretched to cover the
+      // default thresholds, so a few outliers don't flatten the histogram (outliers land in the edge bins)
+      var q = quantiles(S.cols[c.key], hasArr, [0, 0.001, 0.995, 1]);
+      var posMin = Infinity;
+      if (c.log) { var x = S.cols[c.key]; for (var i = 0; i < S.n; i++) if (hasArr[i] === 1 && x[i] > 0 && x[i] < posMin) posMin = x[i]; }
+      var lo = c.log ? (q[0] > 0 ? q[0] : (isFinite(posMin) ? posMin : 1)) : q[1], hi = c.log ? q[3] : q[2];
+      var d = (S.bundle.defaults || {})[c.key];
+      if (!c.log && d) {
+        if (d[0] != null && d[0] < lo) lo = Math.max(d[0], q[0]);
+        if (d[1] != null && d[1] > hi) hi = Math.min(d[1] * 1.05, q[3]);
+      }
+      if (!(hi > lo)) { lo = c.log ? lo : q[0]; hi = c.log ? lo * 10 : (q[3] > q[0] ? q[3] : q[0] + 1); }
+      S.range[c.key] = [lo, hi];
+    });
+    var sp = S.spec;
+    document.title = sp.title + " · " + S.sample;
+    $("title").textContent = sp.title;
+    $("f-mode").setAttribute("data-hide", S.both ? "0" : "1");
+    $("f-missing").setAttribute("data-hide", S.both ? "0" : "1");
+    buildRail(); buildColourSelect(); buildPanels();
+    $("note").textContent = S.bundle.note || "";
+    var src = S.bundle.sources || {}, parts = [];
+    Object.keys(src).forEach(function (k) { if (src[k]) parts.push(esc(k) + " <code>" + esc(src[k]) + "</code>"); });
+    $("footer").innerHTML = (parts.length ? "Sources for " + esc(S.sample) + ": " + parts.join("; ") + ". " : "") +
+      (S.posFilter ? "Trekker clusters: 0 = unpositioned, 1 = confident, 2+ = ambiguous. " : "") +
+      (S.bundle.builder ? "Bundle: <code>" + esc(S.bundle.builder) + "</code>. " : "") +
+      "Embeddings are fixed; removing nuclei does not re-embed.";
+    try { history.replaceState(null, "", "#" + encodeURIComponent(name)); } catch (e) {}
+    syncSegs(); update();
+  }
+
+  // ---------- rail (sliders) ----------
+  var SL = 1000;
+  function toPos(c, v) {
+    var r = S.range[c.key];
+    if (v == null) return null;
+    var t = c.log ? (Math.log10(Math.max(v, 1e-12)) - Math.log10(r[0])) / (Math.log10(r[1]) - Math.log10(r[0])) : (v - r[0]) / (r[1] - r[0]);
+    return Math.round(Math.max(0, Math.min(1, t)) * SL);
+  }
+  function fromPos(c, p) {
+    var r = S.range[c.key], t = p / SL;
+    var v = c.log ? Math.pow(10, Math.log10(r[0]) + t * (Math.log10(r[1]) - Math.log10(r[0]))) : r[0] + t * (r[1] - r[0]);
+    return niceRound(v);
+  }
+  function niceRound(v) {
+    var a = Math.abs(v); if (a === 0) return 0;
+    var mag = Math.pow(10, Math.floor(Math.log10(a)) - 2);
+    return Math.round(v / mag) * mag;
+  }
+  function knobText(c) {
+    if (c.knob && (c.knob[0] || c.knob[1])) return c.knob.filter(Boolean).join(" · ");
+    return c.knobNote || (S.spec.pipeline ? "no pipeline cutoff" : c.key);
+  }
+  function groupHtml(mod) {
+    if (!S.mods[mod]) return "";
+    var crit = S.crit.filter(function (c) { return c.mod === mod; });
+    var hv = mod === "rna" ? S.hasRna : S.hasAtac, have = 0; for (var i = 0; i < S.n; i++) if (hv[i] === 1) have++;
+    var title = mod === "rna" ? "RNA (cDNA)" : "ATAC (DNA)";
+    var h = '<section class="group"><header><h2>' + title + '</h2><span class="meta num">' + int(have) + " nuclei</span></header>";
+    if (!crit.length) h += '<div class="crit"><span class="knob">No QC metrics for this modality in the bundle.</span></div>';
+    crit.forEach(function (c) {
+      var k = idOf(c.key);
+      h += '<div class="crit" data-k="' + esc(c.key) + '"><div class="head"><div class="name">' + esc(c.label || c.key) + '<span class="knob">' + esc(knobText(c)) + "</span></div>" +
+        '<div class="fails" id="f-' + k + '"></div></div>' +
+        '<canvas class="hist" id="h-' + k + '" aria-label="Distribution of ' + esc(c.label || c.key) + '"></canvas>' +
+        '<div class="dual"><div class="track"></div><div class="fill" id="fill-' + k + '"></div>' +
+        '<input type="range" min="0" max="' + SL + '" step="1" id="lo-' + k + '" aria-label="' + esc(c.label || c.key) + ' lower bound">' +
+        '<input type="range" min="0" max="' + SL + '" step="1" id="hi-' + k + '" aria-label="' + esc(c.label || c.key) + ' upper bound"></div>' +
+        '<div class="bounds"><input id="nlo-' + k + '" inputmode="decimal" placeholder="no min" aria-label="' + esc(c.label || c.key) + ' minimum">' +
+        '<input id="nhi-' + k + '" inputmode="decimal" placeholder="no max" aria-label="' + esc(c.label || c.key) + ' maximum"></div></div>';
+    });
+    var togs = S.toggles.filter(function (t) { return t.mod === mod; });
+    if (togs.length) {
+      h += '<div class="toggles">';
+      togs.forEach(function (t) {
+        h += '<label><input type="checkbox" id="t-' + idOf(t.key) + '"> ' + esc(t.label) + '<span class="c num" id="tc-' + idOf(t.key) + '"></span></label>';
+      });
+      h += "</div>";
+    }
+    return h + "</section>";
+  }
+  function posGroupHtml() {
+    if (!S.posFilter) return "";
+    var pc = QC.posClasses(S);
+    var h = '<section class="group"><header><h2>Spatial positioning</h2><span class="meta">Trekker spatial clusters</span></header>' +
+      '<div class="posclass"><span><i style="background:var(--ink-3)"></i>0 · unpositioned <b class="num">' + int(pc.none) + '</b></span>' +
+      '<span><i style="background:var(--kept)"></i>1 · confident <b class="num">' + int(pc.conf) + '</b></span>' +
+      '<span><i style="background:var(--hl)"></i>2+ · ambiguous <b class="num">' + int(pc.amb) + "</b></span></div>" +
+      '<fieldset class="posopts"><legend class="sr">Keep nuclei by positioning</legend>';
+    QC.POS.forEach(function (o) {
+      h += '<label><input type="radio" name="pos" value="' + o.v + '" id="pos-' + o.v + '"> <span>' + o.label +
+        ' <small>' + o.desc + '</small></span><span class="c num" id="posc-' + o.v + '"></span></label>';
+    });
+    return h + "</fieldset></section>";
+  }
+  function buildRail() {
+    var hasKnobs = outFmt === "knobs";
+    var h = groupHtml("rna") + groupHtml("atac") + posGroupHtml();
+    h += '<section class="group"><header><h2>Thresholds</h2><span class="meta">export</span></header>' +
+      '<div style="padding:10px 12px;display:flex;flex-direction:column;gap:8px"><div class="actions">' +
+      '<button type="button" class="btn" id="reset">' + (S.spec.pipeline ? "Reset to pipeline" : "Reset to defaults") + "</button>";
+    S.spec.presets.forEach(function (p, j) {
+      h += '<button type="button" class="btn" data-preset="' + j + '" title="' + esc(p.description || "") + '">' + esc(p.title || p.name) + "</button>";
+    });
+    h += '</div><div class="seg fmt" id="fmt" role="group" aria-label="Export format">' +
+      (hasKnobs ? '<button type="button" data-v="knobs">sample.sh</button>' : "") +
+      '<button type="button" data-v="json">Preset JSON</button><button type="button" data-v="r">R filter</button></div>' +
+      '<pre class="knobs" id="knobs"></pre><div class="actions">' +
+      '<button type="button" class="btn primary" id="copy">Copy</button>' +
+      '<button type="button" class="btn" id="dl-preset">Download preset</button>' +
+      '<button type="button" class="btn" id="dl-kept" title="barcode, kept, per-modality pass, failed criteria">Download kept barcodes (TSV)</button></div>' +
+      '<div class="toast" id="toast"></div></div></section>';
+    $("rail").innerHTML = h;
+    S.crit.forEach(function (c) {
+      var k = idOf(c.key), lo = $("lo-" + k), hi = $("hi-" + k), nlo = $("nlo-" + k), nhi = $("nhi-" + k);
+      lo.addEventListener("input", function () {
+        var p = +lo.value; if (p > +hi.value) { p = +hi.value; lo.value = p; }
+        st.lo[c.key] = p <= 0 ? null : fromPos(c, p); active = c.key; schedule();
+      });
+      hi.addEventListener("input", function () {
+        var p = +hi.value; if (p < +lo.value) { p = +lo.value; hi.value = p; }
+        st.hi[c.key] = p >= SL ? null : fromPos(c, p); active = c.key; schedule();
+      });
+      function num(inp, side) {
+        inp.addEventListener("change", function () {
+          var t = inp.value.trim().replace(/,/g, "");
+          var v = t === "" ? null : Number(t);
+          if (t !== "" && !isFinite(v)) { syncRail(); return; }
+          st[side][c.key] = v; schedule();
+        });
+      }
+      num(nlo, "lo"); num(nhi, "hi");
+      var card = lo.closest(".crit");
+      card.addEventListener("pointerenter", function () { active = c.key; schedule(); });
+      card.addEventListener("pointerleave", function () { if (active === c.key) { active = null; schedule(); } });
+      card.addEventListener("focusin", function () { active = c.key; schedule(); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="pos"]'), function (r) {
+      r.addEventListener("change", function () { if (r.checked) { st.pos = r.value; syncSegs(); schedule(); } });
+    });
+    S.toggles.forEach(function (t) {
+      var cb = $("t-" + idOf(t.key));
+      cb.addEventListener("change", function () { st.tog[t.key] = cb.checked; schedule(); });
+    });
+    $("reset").addEventListener("click", function () {
+      var keep = { mode: st.mode, missing: st.missing, pos: st.pos };
+      st = QC.defaultState(S); st.mode = keep.mode; st.missing = keep.missing; st.pos = keep.pos; QC.fitState(S, st); schedule();
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-preset]"), function (b) {
+      b.addEventListener("click", function () {
+        var p = S.spec.presets[+b.dataset.preset], keep = { mode: st.mode, missing: st.missing };
+        st = QC.defaultState(S); st.mode = keep.mode; st.missing = keep.missing; QC.fitState(S, st);
+        QC.applyPreset(S, st, p.name); syncSegs(); schedule();
+      });
+    });
+    $("fmt").addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; outFmt = b.dataset.v; syncSegs(); schedule(); });
+    $("copy").addEventListener("click", function () {
+      var txt = $("knobs").textContent;
+      var done = function () { $("toast").textContent = "Copied " + txt.split("\n").length + " lines."; };
+      try { navigator.clipboard.writeText(txt).then(done, function () { selectPre(); }); } catch (e) { selectPre(); }
+    });
+    $("dl-preset").addEventListener("click", function () {
+      download(S.sample + "_qc_preset.json", JSON.stringify(QC.toPreset(S, st, "custom"), null, 1) + "\n", "application/json");
+    });
+    $("dl-kept").addEventListener("click", function () {
+      download(S.sample + "_qc_kept.tsv", QC.keptTable(S, st, ev), "text/tab-separated-values");
+    });
+  }
+  // In a claude.ai artifact, downloads go through the platform's "downloads" capability; elsewhere (a local file) a plain link.
+  var dlCap = null;
+  try { if (window.claude && typeof window.claude.use === "function") window.claude.use("downloads").then(function (d) { dlCap = d; }, function () {}); } catch (e) {}
+  function download(name, text, type) {
+    if (dlCap) {
+      dlCap.save({ filename: name, data: text }).then(function () { $("toast").textContent = "Saved " + name + "."; },
+        function (e) { $("toast").textContent = "Not saved (" + ((e && e.message) || "declined") + "). Use Copy instead."; });
+      return;
+    }
+    try {
+      var url = URL.createObjectURL(new Blob([text], { type: type })), a = document.createElement("a");
+      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+      $("toast").textContent = "Download started: " + name + ". If nothing arrives, this viewer blocks downloads: open the HTML file locally, or use Copy.";
+    } catch (e) { $("toast").textContent = "Download blocked here (" + e.message + "); open the page as a local file."; }
+  }
+  function selectPre() {
+    var r = document.createRange(); r.selectNodeContents($("knobs"));
+    var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+    $("toast").textContent = "Selected. Press Ctrl+C / ⌘C to copy.";
+  }
+  function syncRail() {
+    S.crit.forEach(function (c) {
+      var k = idOf(c.key), lo = st.lo[c.key], hi = st.hi[c.key];
+      var pl = lo == null ? 0 : toPos(c, lo), ph = hi == null ? SL : toPos(c, hi);
+      $("lo-" + k).value = pl; $("hi-" + k).value = ph;
+      var nlo = $("nlo-" + k), nhi = $("nhi-" + k);
+      if (document.activeElement !== nlo) nlo.value = lo == null ? "" : fmt(lo);
+      if (document.activeElement !== nhi) nhi.value = hi == null ? "" : fmt(hi);
+      var fill = $("fill-" + k);
+      fill.style.left = "calc(7px + (100% - 14px) * " + (pl / SL) + ")";
+      fill.style.width = "calc((100% - 14px) * " + ((ph - pl) / SL) + ")";
+    });
+    S.toggles.forEach(function (t) { $("t-" + idOf(t.key)).checked = !!st.tog[t.key]; });
+  }
+  function exportText() {
+    if (outFmt === "json") return JSON.stringify(QC.toPreset(S, st, "custom"), null, 1);
+    if (outFmt === "r") return rFilter();
+    return knobLines();
+  }
+  function knobLines() {
+    var out = ["# " + S.sample + " — thresholds from the SPLONGGET QC explorer"];
+    S.crit.forEach(function (c) {
+      var lo = st.lo[c.key], hi = st.hi[c.key];
+      if (c.knob && (c.knob[0] || c.knob[1])) {
+        [0, 1].forEach(function (side) {
+          var name = c.knob[side], v = side === 0 ? lo : hi;
+          if (!name) { if (v != null) out.push("# " + c.key + (side ? " <= " : " >= ") + fmt(v) + "  (no knob on this side)"); return; }
+          out.push(v == null ? "# " + name + "  (no limit; the pipeline needs a number)" : name + "=" + String(v));
+        });
+      } else if (lo != null || hi != null) {
+        out.push("# " + c.key + ": " + (lo == null ? "no min" : fmt(lo)) + " to " + (hi == null ? "no max" : fmt(hi)) + "  (not a config knob)");
+      }
+    });
+    S.toggles.forEach(function (t) { out.push("# " + t.label + ": " + (st.tog[t.key] ? "on" : "off")); });
+    if (S.posFilter) { var po = QC.POS.filter(function (o) { return o.v === st.pos; })[0]; out.push("# Spatial positioning: " + po.label + " (" + po.desc + "); not a pipeline knob"); }
+    return out.join("\n");
+  }
+  // R expression on the object's own meta.data column names (src = name before the builder renamed it)
+  function rName(k) { return /^[A-Za-z.][A-Za-z0-9._]*$/.test(k) && !/^\.\d/.test(k) ? k : "`" + k.replace(/`/g, "\\`") + "`"; }
+  function rNum(v) { return String(+v.toPrecision(10)); }
+  function rFilter() {
+    var out = ["# " + S.sample + ": nuclei that pass, as R on each object's meta.data (md = obj@meta.data).",
+      "# NA metrics fail, as in the explorer. Apply with: obj = subset(obj, cells = rownames(md)[keep])"];
+    ["rna", "atac"].forEach(function (mod) {
+      if (!S.mods[mod]) return;
+      var terms = [];
+      S.crit.forEach(function (c) {
+        if (c.mod !== mod) return; var lo = st.lo[c.key], hi = st.hi[c.key]; if (lo == null && hi == null) return;
+        var nm = rName(c.src || c.key), t = ["!is.na(" + nm + ")"];
+        if (lo != null) t.push(nm + " >= " + rNum(lo)); if (hi != null) t.push(nm + " <= " + rNum(hi));
+        terms.push(t.join(" & "));
+      });
+      S.toggles.forEach(function (t) {
+        if (t.mod !== mod || !st.tog[t.key]) return; var nm = rName(t.src || t.col);
+        if (t.match && (t.match.levels || t.match.level)) {
+          var lv = t.match.levels || [t.match.level];
+          terms.push("!(" + nm + " %in% c(" + lv.map(function (l) { return JSON.stringify(l); }).join(", ") + "))");
+        } else terms.push("!(" + nm + " %in% c(TRUE, 1))");
+      });
+      out.push("keep_" + mod + " = with(md, " + (terms.length ? terms.join(" &\n    ") : "rep(TRUE, nrow(md))") + ")");
+    });
+    if (S.posFilter && st.pos !== "any") {
+      var nc = rName((S.spec.spatial && S.spec.spatial.src_clusters) || "number_sp_clusters");
+      var e = { pos: nc + " >= 1", conf: nc + " == 1", noamb: "is.na(" + nc + ") | " + nc + " <= 1" }[st.pos];
+      out.push("keep_pos = with(md, " + (st.pos === "noamb" ? e : "!is.na(" + nc + ") & " + e) + ")   # Trekker clusters; NA = unpositioned");
+    }
+    return out.join("\n");
+  }
+
+  // ---------- histograms ----------
+  function sizeCanvas(cv) {
+    var dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return null;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    var ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx: ctx, w: w, h: h };
+  }
+  function drawHist(c) {
+    var cv = $("h-" + idOf(c.key)); if (!cv) return;
+    var g = sizeCanvas(cv); if (!g) return;
+    var ctx = g.ctx, w = g.w, h = g.h, B = 60, pad = 7;
+    ctx.clearRect(0, 0, w, h);
+    var x = S.cols[c.key], has = c.mod === "rna" ? S.hasRna : S.hasAtac, r = S.range[c.key];
+    var L0 = c.log ? Math.log10(r[0]) : r[0], L1 = c.log ? Math.log10(r[1]) : r[1];
+    var kept = new Float64Array(B), rem = new Float64Array(B), hl = new Float64Array(B), max = 0;
+    var af = active === c.key ? ev.fails[c.key] : null;
+    for (var i = 0; i < S.n; i++) {
+      if (has[i] !== 1) continue; var v = x[i]; if (v !== v) continue;
+      var t = ((c.log ? Math.log10(Math.max(v, r[0])) : v) - L0) / (L1 - L0);
+      var b = Math.max(0, Math.min(B - 1, Math.floor(t * B)));
+      if (ev.kept[i]) kept[b]++; else rem[b]++;
+      if (af && af[i]) hl[b]++;
+    }
+    for (b = 0; b < B; b++) max = Math.max(max, kept[b] + rem[b]);
+    var bw = (w - 2 * pad) / B, top = 2, H = h - top - 1;
+    function px(v) { var t = ((c.log ? Math.log10(Math.max(v, r[0])) : v) - L0) / (L1 - L0); return pad + Math.max(0, Math.min(1, t)) * (w - 2 * pad); }
+    ctx.fillStyle = css.zone;
+    if (st.lo[c.key] != null) ctx.fillRect(0, 0, px(st.lo[c.key]), h);
+    if (st.hi[c.key] != null) { var xh = px(st.hi[c.key]); ctx.fillRect(xh, 0, w - xh, h); }
+    for (b = 0; b < B; b++) {
+      var x0 = pad + b * bw + 0.5, ww = Math.max(1, bw - 1);
+      var hk = max ? kept[b] / max * H : 0, hr = max ? rem[b] / max * H : 0;
+      ctx.fillStyle = css.kept; ctx.fillRect(x0, top + H - hk, ww, hk);
+      ctx.fillStyle = css.removed; ctx.fillRect(x0, top + H - hk - hr, ww, hr);
+      if (af && hl[b]) { var hh = hl[b] / max * H; ctx.fillStyle = css.hl; ctx.fillRect(x0, top + H - hk - hr, ww, Math.min(hh, hk + hr)); }
+    }
+    ctx.fillStyle = css.line; ctx.fillRect(pad, h - 1, w - 2 * pad, 1);
+    // MAD bounds (dotted) and default thresholds (small ticks)
+    var mad = (S.bundle.mad || {})[c.key];
+    if (mad) {
+      ctx.strokeStyle = css["ink-3"]; ctx.setLineDash([2, 2]); ctx.lineWidth = 1;
+      mad.forEach(function (m) { if (m == null || m < r[0] || m > r[1]) return; var X = Math.round(px(m)) + 0.5; ctx.beginPath(); ctx.moveTo(X, 0); ctx.lineTo(X, h); ctx.stroke(); });
+      ctx.setLineDash([]);
+    }
+    var d = (S.bundle.defaults || {})[c.key];
+    if (d) {
+      ctx.fillStyle = css.ink;
+      d.forEach(function (m) { if (m == null || m < r[0] || m > r[1]) return; var X = px(m); ctx.beginPath(); ctx.moveTo(X - 3.5, 0); ctx.lineTo(X + 3.5, 0); ctx.lineTo(X, 5); ctx.closePath(); ctx.fill(); });
+    }
+  }
+
+  // ---------- scatter panels ----------
+  function panelList() {
+    var sp = S.spec, out = [];
+    sp.embeddings.forEach(function (e, j) { out.push({ id: "emb" + j, title: e.title, sub: e.sub || "", x: e.x, y: e.y, has: e.mod, kind: "embed" }); });
+    if (S.hasSpatial) out.push({ id: "spatial", title: sp.spatial.title || "Spatial", sub: sp.spatial.sub || "", x: "spatial_x", y: "spatial_y", has: "pos", kind: "spatial" });
+    sp.qc_panels.forEach(function (q, j) { out.push({ id: "qc" + j, title: q.title, sub: q.sub || "", x: q.x, y: q.y, xlog: !!q.xlog, ylog: !!q.ylog, has: q.mod, kind: "qc" }); });
+    return out.filter(function (P) { return (P.has === "pos" || S.mods[P.has]) && S.cols[P.x] instanceof Float32Array && S.cols[P.y] instanceof Float32Array; });
+  }
+  function buildPanels() {
+    var grid = $("grid"); grid.innerHTML = ""; panels = [];
+    panelList().forEach(function (P) {
+      var el = document.createElement("section"); el.className = "panel";
+      el.innerHTML = "<h3>" + esc(P.title) + "<span>" + esc(P.sub) + '</span></h3><div class="cv" data-empty="No nuclei with this modality"><canvas></canvas><canvas></canvas></div>';
+      grid.appendChild(el);
+      var cvs = el.querySelectorAll("canvas");
+      var p = { P: P, el: el, cv: cvs[0], ov: cvs[1], idx: null };
+      setupBounds(p);
+      cvs[1].addEventListener("pointermove", function (e) { onHover(p, e); });
+      cvs[1].addEventListener("pointerleave", function () { hoverIdx = -1; $("tip").hidden = true; drawOverlays(); });
+      panels.push(p);
+    });
+  }
+  function hasMask(P) {
+    if (P.has === "rna") return S.hasRna;
+    if (P.has === "atac") return S.hasAtac;
+    var n = S.n, m = new Float32Array(n);
+    for (var i = 0; i < n; i++) m[i] = S.positioned[i];
+    return m;
+  }
+  function setupBounds(p) {
+    var P = p.P, x = S.cols[P.x], y = S.cols[P.y], m = hasMask(P);
+    p.mask = m;
+    var mm = new Uint8Array(S.n); for (var i = 0; i < S.n; i++) mm[i] = m[i] === 1 && x[i] === x[i] && y[i] === y[i] && (!P.xlog || x[i] > 0) && (!P.ylog || y[i] > 0) ? 1 : 0;
+    p.valid = mm;
+    var qx = P.kind === "qc" ? quantiles(x, mm, [0.001, 0.999]) : quantiles(x, mm, [0, 1]);
+    var qy = P.kind === "qc" ? quantiles(y, mm, [0.001, 0.999]) : quantiles(y, mm, [0, 1]);
+    p.bx = P.xlog ? [Math.log10(qx[0]), Math.log10(qx[1])] : qx.slice();
+    p.by = P.ylog ? [Math.log10(qy[0]), Math.log10(qy[1])] : qy.slice();
+    function padB(b, f) { var d = (b[1] - b[0]) || 1; return [b[0] - d * f, b[1] + d * f]; }
+    p.bx = padB(p.bx, 0.04); p.by = padB(p.by, 0.04);
+    var any = false; for (i = 0; i < S.n; i++) if (mm[i]) { any = true; break; }
+    p.el.classList.toggle("empty", !any);
+  }
+  function frame(p, g) {
+    var P = p.P, ml = P.kind === "qc" ? 40 : 6, mb = P.kind === "qc" ? 26 : 6, mt = 6, mr = 8;
+    var W = g.w - ml - mr, H = g.h - mt - mb;
+    var bx = p.bx, by = p.by;
+    if (P.kind !== "qc") { // equal aspect for embeddings and the tile
+      var sx = W / (bx[1] - bx[0]), sy = H / (by[1] - by[0]), s = Math.min(sx, sy);
+      var cx = (bx[0] + bx[1]) / 2, cy = (by[0] + by[1]) / 2;
+      bx = [cx - W / s / 2, cx + W / s / 2]; by = [cy - H / s / 2, cy + H / s / 2];
+    }
+    return {
+      ml: ml, mt: mt, W: W, H: H, bx: bx, by: by,
+      X: function (v) { var t = P.xlog ? Math.log10(v) : v; return ml + (t - bx[0]) / (bx[1] - bx[0]) * W; },
+      Y: function (v) { var t = P.ylog ? Math.log10(v) : v; return mt + H - (t - by[0]) / (by[1] - by[0]) * H; }
+    };
+  }
+  function colourFn() {
+    // returns function(i) -> [r,g,b] for kept cells (removed cells are drawn grey/faded by the caller)
+    var cb = colourBy;
+    if (cb.indexOf("cat:") === 0) {
+      var col = S.cols[cb.slice(4)], top = catTop(col), slots = top.slots;
+      var cols = [1, 2, 3, 4, 5, 6, 7, 8].map(function (j) { return hexRgb(css["cat-" + j]); }), other = hexRgb(css["ink-3"]);
+      return function (i) { var c = col.codes[i]; var s = slots[c]; return s == null ? other : cols[s]; };
+    }
+    if (cb.indexOf("num:") === 0) {
+      var key = cb.slice(4), arr = S.cols[key], q = quantiles(arr, null, [0.02, 0.98]);
+      var m = metric(key), lg = !!(m && m.log) && q[0] > 0;
+      var a = lg ? Math.log10(q[0]) : q[0], b = lg ? Math.log10(q[1]) : q[1];
+      var na = hexRgb(css["ink-3"]);
+      return function (i) { var v = arr[i]; if (v !== v) return na; var t = ((lg ? Math.log10(Math.max(v, q[0])) : v) - a) / ((b - a) || 1); return seqColour(t); };
+    }
+    var k = hexRgb(css.kept); return function () { return k; };
+  }
+  function catTop(col) {
+    var cnt = new Array(col.levels.length).fill(0);
+    for (var i = 0; i < col.codes.length; i++) if (col.codes[i] !== 255) cnt[col.codes[i]]++;
+    var order = cnt.map(function (c, j) { return [c, j]; }).sort(function (a, b) { return b[0] - a[0]; });
+    var slots = {}; order.slice(0, 8).forEach(function (o, s) { if (o[0] > 0) slots[o[1]] = s; });
+    return { slots: slots, order: order, cnt: cnt };
+  }
+  function reasonCol(i) {
+    // removed nuclei by why: RNA filters only, ATAC filters only, both, or positioning / missing modality
+    var r = ev.rnaPass[i] === 0, a = ev.atacPass[i] === 0;
+    if (ev.mode === "rna") a = false; if (ev.mode === "atac") r = false;
+    if (r && a) return css["both-fail"];
+    if (r) return css.hl;
+    if (a) return css["atac-only"];
+    return css.removed;
+  }
+  function refFlag(i) {
+    var rf = false, af = false, r;
+    if ((r = QC.refFor(S, "rna", st)) && S.hasRna[i] === 1) rf = S.cols[r.col][i] === 1;
+    if ((r = QC.refFor(S, "atac", st)) && S.hasAtac[i] === 1) af = S.cols[r.col][i] === 1;
+    return ev.mode === "rna" ? rf : ev.mode === "atac" ? af : (rf || af);
+  }
+  function drawPanel(p) {
+    var g = sizeCanvas(p.cv); if (!g) return; sizeCanvas(p.ov);
+    var ctx = g.ctx, P = p.P; ctx.clearRect(0, 0, g.w, g.h);
+    var F = frame(p, g); p.F = F;
+    var x = S.cols[P.x], y = S.cols[P.y], n = S.n, valid = p.valid;
+    var nShown = 0; for (var i = 0; i < n; i++) nShown += valid[i];
+    var r = nShown > 6000 ? 1.5 : nShown > 2500 ? 1.9 : 2.4;
+    if (g.w < 260) r *= 0.85;
+    var d = r * 2;
+    if (P.kind === "qc") drawAxes(ctx, F, P, g);
+    if (P.kind === "spatial" && (S.spec.spatial.unit || "um") === "um") drawScaleBar(ctx, F, g);
+    var pc = colourFn(), af = active ? ev.fails[active] : null;
+    var remCol = css.removed, fadeAlpha = removedMode === "hide" ? 0 : 0.55;
+    var pipe = colourBy === "pipeline";
+    var X = new Float32Array(n), Y = new Float32Array(n);
+    for (i = 0; i < n; i++) { if (!valid[i]) continue; X[i] = F.X(x[i]); Y[i] = F.Y(y[i]); }
+    if (pipe) {
+      var pk = css.kept, pr = css.hl;
+      ctx.globalAlpha = 0.9;
+      for (i = 0; i < n; i++) if (valid[i] && !refFlag(i)) { ctx.fillStyle = pk; ctx.fillRect(X[i] - r, Y[i] - r, d, d); }
+      for (i = 0; i < n; i++) if (valid[i] && refFlag(i)) { ctx.fillStyle = pr; ctx.fillRect(X[i] - r, Y[i] - r, d, d); }
+      ctx.globalAlpha = 1;
+    } else {
+      if (fadeAlpha > 0) {
+        ctx.globalAlpha = fadeAlpha;
+        for (i = 0; i < n; i++) {
+          if (!valid[i] || ev.kept[i]) continue;
+          ctx.fillStyle = colourBy === "reason" ? reasonCol(i) : remCol;
+          ctx.fillRect(X[i] - r, Y[i] - r, d, d);
+        }
+        ctx.globalAlpha = 1;
+      }
+      var single = colourBy === "status" || colourBy === "reason";
+      ctx.globalAlpha = 0.85; ctx.fillStyle = css.kept;
+      for (i = 0; i < n; i++) {
+        if (!valid[i] || !ev.kept[i]) continue;
+        if (!single) ctx.fillStyle = rgbStr(pc(i));
+        ctx.fillRect(X[i] - r, Y[i] - r, d, d);
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (af) {
+      ctx.fillStyle = css.hl;
+      for (i = 0; i < n; i++) if (valid[i] && af[i]) ctx.fillRect(X[i] - r, Y[i] - r, d, d);
+    }
+    if (P.kind === "qc") drawThresholds(ctx, F, P, g);
+    var cell = 8, gw = Math.ceil(g.w / cell) + 1, gh = Math.ceil(g.h / cell) + 1, buckets = new Map();
+    for (i = 0; i < n; i++) {
+      if (!valid[i]) continue; if (removedMode === "hide" && !ev.kept[i] && !pipe) continue;
+      var key = Math.floor(X[i] / cell) + Math.floor(Y[i] / cell) * gw;
+      var bk = buckets.get(key); if (!bk) buckets.set(key, bk = []); bk.push(i);
+    }
+    p.idx = { cell: cell, gw: gw, gh: gh, buckets: buckets, X: X, Y: Y, r: r };
+    drawOverlay(p);
+  }
+  function niceTicksLog(b) {
+    var out = [], a = Math.ceil(b[0] - 1e-9), z = Math.floor(b[1] + 1e-9);
+    for (var e = a; e <= z; e++) out.push(Math.pow(10, e));
+    if (out.length < 2) { var m = Math.pow(10, Math.floor(b[0])); [2, 3, 5].forEach(function (k) { var v = m * k; if (Math.log10(v) > b[0] && Math.log10(v) < b[1]) out.push(v); }); out.sort(function (p, q) { return p - q; }); }
+    return out;
+  }
+  function niceTicksLin(b, n) {
+    var span = b[1] - b[0], step = Math.pow(10, Math.floor(Math.log10(span / n))), err = span / n / step;
+    if (err >= 7.5) step *= 10; else if (err >= 3.5) step *= 5; else if (err >= 1.5) step *= 2;
+    var out = []; for (var v = Math.ceil(b[0] / step) * step; v <= b[1] + 1e-9; v += step) out.push(+v.toPrecision(10));
+    return out;
+  }
+  function tickLabel(v) { if (Math.abs(v) >= 1000) { var k = v / 1000; return (Math.abs(k) >= 1000 ? (k / 1000) + "M" : k + "k"); } return String(+v.toPrecision(3)); }
+  function drawAxes(ctx, F, P, g) {
+    ctx.font = "10.5px " + css.font; ctx.fillStyle = css["ink-2"]; ctx.strokeStyle = css.line; ctx.lineWidth = 1;
+    var xt = P.xlog ? niceTicksLog(F.bx) : niceTicksLin(F.bx, 4), yt = P.ylog ? niceTicksLog(F.by) : niceTicksLin(F.by, 4);
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    xt.forEach(function (v) { var X = Math.round(F.X(v)) + 0.5; if (X < F.ml - 1 || X > F.ml + F.W + 1) return; ctx.beginPath(); ctx.moveTo(X, F.mt); ctx.lineTo(X, F.mt + F.H); ctx.stroke(); ctx.fillText(tickLabel(v), X, F.mt + F.H + 4); });
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    yt.forEach(function (v) { var Y = Math.round(F.Y(v)) + 0.5; if (Y < F.mt - 1 || Y > F.mt + F.H + 1) return; ctx.beginPath(); ctx.moveTo(F.ml, Y); ctx.lineTo(F.ml + F.W, Y); ctx.stroke(); ctx.fillText(tickLabel(v), F.ml - 5, Y); });
+    ctx.fillStyle = css["ink-3"]; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+    ctx.fillText(axisName(P.x) + " →", F.ml + F.W, F.mt + F.H + 24);
+    ctx.save(); ctx.translate(10, F.mt); ctx.rotate(-Math.PI / 2); ctx.textAlign = "right"; ctx.textBaseline = "top"; ctx.fillText(axisName(P.y) + " →", 0, -9); ctx.restore();
+  }
+  function axisName(k) { var m = metric(k); return m ? (m.short || m.label || k) : k; }
+  function drawThresholds(ctx, F, P, g) {
+    ctx.lineWidth = 1.25; ctx.setLineDash([4, 3]);
+    [["x", P.x], ["y", P.y]].forEach(function (ax) {
+      var k = ax[1]; if (st.lo[k] === undefined) return;
+      [st.lo[k], st.hi[k]].forEach(function (v) {
+        if (v == null) return;
+        ctx.strokeStyle = active === k ? css.hl : css.ink;
+        if (ax[0] === "x") { if ((P.xlog && v <= 0)) return; var X = Math.round(F.X(v)) + 0.5; if (X < F.ml || X > F.ml + F.W) return; ctx.beginPath(); ctx.moveTo(X, F.mt); ctx.lineTo(X, F.mt + F.H); ctx.stroke(); }
+        else { if ((P.ylog && v <= 0)) return; var Y = Math.round(F.Y(v)) + 0.5; if (Y < F.mt || Y > F.mt + F.H) return; ctx.beginPath(); ctx.moveTo(F.ml, Y); ctx.lineTo(F.ml + F.W, Y); ctx.stroke(); }
+      });
+    });
+    ctx.setLineDash([]);
+  }
+  function drawScaleBar(ctx, F, g) {
+    var X0 = F.X(F.bx[0]), um = 1000, len = F.X(F.bx[0] + um) - X0;
+    if (len > F.W * 0.5) { um = 500; len /= 2; }
+    if (len > F.W * 0.5 || len < 8) return;
+    var x = F.ml + 6, y = F.mt + F.H - 8;
+    ctx.fillStyle = css["ink-2"]; ctx.fillRect(x, y, len, 2);
+    ctx.font = "10.5px " + css.font; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+    ctx.fillText(um === 1000 ? "1 mm" : "500 µm", x, y - 3);
+  }
+  function drawOverlay(p) {
+    var g = sizeCanvas(p.ov); if (!g) return; var ctx = g.ctx; ctx.clearRect(0, 0, g.w, g.h);
+    if (hoverIdx < 0 || !p.idx || !p.valid[hoverIdx]) return;
+    var X = p.idx.X[hoverIdx], Y = p.idx.Y[hoverIdx];
+    ctx.lineWidth = 2; ctx.strokeStyle = css.panel; ctx.beginPath(); ctx.arc(X, Y, 6, 0, 7); ctx.stroke();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = css.ink; ctx.beginPath(); ctx.arc(X, Y, 5, 0, 7); ctx.stroke();
+  }
+  function drawOverlays() { panels.forEach(drawOverlay); }
+  function onHover(p, e) {
+    if (!p.idx) return;
+    var rect = p.ov.getBoundingClientRect(), mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    var I = p.idx, gx = Math.floor(mx / I.cell), gy = Math.floor(my / I.cell), best = -1, bd = 64;
+    for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) {
+      var bk = I.buckets.get((gx + dx) + (gy + dy) * I.gw); if (!bk) continue;
+      for (var j = 0; j < bk.length; j++) { var i = bk[j], ddx = I.X[i] - mx, ddy = I.Y[i] - my, dd = ddx * ddx + ddy * ddy; if (dd < bd) { bd = dd; best = i; } }
+    }
+    if (best !== hoverIdx) { hoverIdx = best; drawOverlays(); }
+    var tip = $("tip");
+    if (best < 0) { tip.hidden = true; return; }
+    tip.innerHTML = tipHtml(best); tip.hidden = false;
+    var tw = tip.offsetWidth, th = tip.offsetHeight, vx = e.clientX + 14, vy = e.clientY + 14;
+    if (vx + tw > window.innerWidth - 8) vx = e.clientX - tw - 14;
+    if (vy + th > window.innerHeight - 8) vy = e.clientY - th - 14;
+    tip.style.left = Math.max(8, vx) + "px"; tip.style.top = Math.max(8, vy) + "px";
+  }
+  function tipKeys() {
+    if (S.spec.tooltip) return S.spec.tooltip;
+    var out = [];
+    ["rna", "atac"].forEach(function (m) { S.crit.filter(function (c) { return c.mod === m; }).slice(0, 3).forEach(function (c) { out.push(c.key); }); });
+    return out;
+  }
+  function tipHtml(i) {
+    var bad = [];
+    S.crit.forEach(function (c) { if (ev.fails[c.key][i]) bad.push(c.label || c.key); });
+    S.toggles.forEach(function (t) { if (ev.fails["tog:" + t.key][i]) bad.push(t.label.replace(/^Drop /, "")); });
+    if (!ev.posPass[i]) bad.push("spatial positioning");
+    var rows = "";
+    tipKeys().forEach(function (k) {
+      var c = metric(k); if (!c) return;
+      var hv = c.mod === "rna" ? S.hasRna[i] : S.hasAtac[i]; if (hv !== 1) return;
+      rows += "<tr" + (ev.fails[k][i] ? ' class="bad"' : "") + "><td>" + esc(c.label || c.key) + "</td><td>" + fmt(S.cols[k][i]) + "</td></tr>";
+    });
+    var extra = [];
+    S.spec.groups.forEach(function (g) {
+      var col = S.cols[g.col]; if (!col || !col.levels || extra.length >= 3) return;
+      if (col.codes[i] !== 255) extra.push(esc((g.short || g.label) + ": " + col.levels[col.codes[i]]));
+    });
+    if (S.posFilter) { var nsp = S.nsp[i]; extra.push(nsp >= 1 ? (nsp === 1 ? "confidently positioned" : nsp + " spatial clusters") : "unpositioned"); }
+    else if (S.hasSpatial) extra.push(S.positioned[i] ? "positioned" : "unpositioned");
+    if (S.both) { if (S.hasRna[i] !== 1) extra.push("no RNA"); if (S.hasAtac[i] !== 1) extra.push("no ATAC"); }
+    return '<div class="bc">' + esc(S.barcodes[i]) + "</div><div>" + (ev.kept[i] ? '<span style="color:var(--kept)">kept</span>' : '<span class="bad">removed</span>' + (bad.length ? ": " + esc(bad.join(", ")) : " (missing modality)")) +
+      "</div><table>" + rows + '</table><div style="color:var(--ink-2);margin-top:3px">' + extra.join(" · ") + "</div>";
+  }
+
+  // ---------- colour select + legend ----------
+  function refLabel() { return S.spec.pipeline ? "Pipeline verdict" : "Reference flags"; }
+  function buildColourSelect() {
+    var o = '<option value="status">Kept / removed</option><option value="reason">Why removed</option>';
+    if (S.refs.length) o += '<option value="pipeline">' + refLabel() + "</option>";
+    var gs = S.spec.groups.filter(function (g) { return S.cols[g.col] && S.cols[g.col].levels; });
+    if (gs.length) {
+      o += '<optgroup label="Groups">';
+      gs.forEach(function (g) { o += '<option value="cat:' + esc(g.col) + '">' + esc(g.label || g.col) + "</option>"; });
+      o += "</optgroup>";
+    }
+    o += '<optgroup label="Metric">';
+    S.crit.forEach(function (c) { o += '<option value="num:' + esc(c.key) + '">' + esc(c.label || c.key) + "</option>"; });
+    o += "</optgroup>";
+    var sel = $("colour"); sel.innerHTML = o;
+    if (!Array.prototype.some.call(sel.options, function (op) { return op.value === colourBy; })) colourBy = "status";
+    sel.value = colourBy;
+  }
+  function legendHtml() {
+    var h = "";
+    function dot(col, lab) { return "<span><i style=\"background:" + col + '"></i>' + lab + "</span>"; }
+    if (colourBy === "status") h = dot(css.kept, "kept") + dot(css.removed, "removed");
+    else if (colourBy === "reason") {
+      h = dot(css.kept, "kept");
+      if (S.both) h += dot(css.hl, "failed RNA") + dot(css["atac-only"], "failed ATAC") + dot(css["both-fail"], "failed both");
+      else h += dot(S.mods.rna ? css.hl : css["atac-only"], "failed " + modName(S.mods.rna ? "rna" : "atac") + " QC");
+      if (S.posFilter || S.both) h += dot(css.removed, S.both ? "positioning / missing modality" : "positioning");
+    }
+    else if (colourBy === "pipeline") {
+      var names = ["rna", "atac"].map(function (m) { var r = QC.refFor(S, m, st); return r ? esc(r.label || r.col) : null; }).filter(Boolean);
+      h = dot(css.kept, "not flagged") + dot(css.hl, "flagged (" + names.join(", ") + ")") + "<span>(ignores your sliders)</span>";
+    }
+    else if (colourBy.indexOf("cat:") === 0) {
+      var col = S.cols[colourBy.slice(4)], t = catTop(col);
+      t.order.forEach(function (o) { if (o[0] === 0) return; var s = t.slots[o[1]]; if (s == null) return; h += dot(css["cat-" + (s + 1)], esc(col.levels[o[1]]) + ' <span class="num">' + int(o[0]) + "</span>"); });
+      var rest = t.order.slice(8).filter(function (o) { return o[0] > 0; });
+      if (rest.length) h += dot(css["ink-3"], "other " + rest.length + " groups");
+      h += "<span>· removed nuclei grey</span>";
+    } else if (colourBy.indexOf("num:") === 0) {
+      var arr = S.cols[colourBy.slice(4)], q = quantiles(arr, null, [0.02, 0.98]);
+      h = '<span class="num">' + fmt(q[0]) + '</span><span class="ramp" style="background:linear-gradient(90deg,' + css["seq-lo"] + "," + css["seq-mid"] + "," + css["seq-hi"] + ')"></span><span class="num">' + fmt(q[1]) + "</span><span>(2–98th percentile; removed nuclei grey)</span>";
+    }
+    if (active && colourBy !== "pipeline") {
+      var cr = metric(active);
+      if (cr) h += dot(css.hl, "fails " + esc(cr.label || cr.key));
+    }
+    return h;
+  }
+
+  // ---------- summary ----------
+  function renderSummary() {
+    var c = QC.counts(S, ev), n = S.n;
+    var modeLab = ev.mode === "joint" ? "RNA + ATAC" : ev.mode === "rna" ? "RNA filters" : "ATAC filters";
+    var ag = QC.agreement(S, ev, st), h = "", refWord = S.spec.pipeline ? "pipeline" : "reference";
+    h += '<div class="stat primary"><div class="k">Kept nuclei</div><div class="v">' + int(c.kept) + " <small>/ " + int(n) + '</small></div><div class="s">' + pct(c.kept, n) + " · " + modeLab + (S.both && st.missing === "drop" ? " · drop missing" : "") + "</div></div>";
+    function modStat(lab, have, flag, a) {
+      var s = '<div class="stat"><div class="k">' + lab + '</div><div class="v">' + int(have - flag) + " <small>pass / " + int(have) + '</small></div><div class="s">' + int(flag) + " fail";
+      if (a) {
+        if (a.diff === 0) s += ' · <span class="check ok">✓ same nuclei as ' + refWord + " " + esc(a.name) + "</span>";
+        else s += ' · <span class="check diff">differs from ' + refWord + " " + esc(a.name) + " (" + int(a.count) + " flagged) on " + int(a.diff) + " nuclei</span>";
+      }
+      return s + "</div></div>";
+    }
+    if (S.mods.rna) h += modStat("RNA QC", c.rnaHave, c.rnaFlag, ag && ag.rna);
+    if (S.mods.atac) h += modStat("ATAC QC", c.atacHave, c.atacFlag, ag && ag.atac);
+    if (S.hasSpatial) {
+      h += '<div class="stat"><div class="k">Kept on the tile</div><div class="v">' + int(c.posKept) + " <small>/ " + int(c.posAll) + '</small></div><div class="s">' +
+        (S.posFilter ? int(c.confKept) + " of " + int(c.confAll) + " confidently positioned" : pct(c.posKept, c.posAll) + " of positioned nuclei") + "</div></div>";
+    }
+    $("summary").innerHTML = h;
+  }
+
+  // ---------- update loop ----------
+  var pending = false;
+  function schedule() { if (pending) return; pending = true; requestAnimationFrame(function () { pending = false; update(); }); }
+  function update() {
+    if (!S) return;
+    ev = QC.evaluate(S, st, cache);
+    if (Object.keys(cache).length > 400) cache = {};
+    syncRail();
+    renderSummary();
+    S.crit.forEach(function (c) {
+      var f = ev.fails[c.key], fails = 0, only = 0, rf = c.mod === "rna" ? ev.rnaF : ev.atacF;
+      for (var i = 0; i < S.n; i++) if (f[i]) { fails++; if (rf[i] === 1) only++; }
+      $("f-" + idOf(c.key)).innerHTML = "<b class=\"num\">" + int(fails) + "</b> fail<br><span class=\"num\">" + int(only) + "</span> only this";
+      drawHist(c);
+    });
+    S.toggles.forEach(function (t) {
+      var all = 0, hv = t.mod === "rna" ? S.hasRna : S.hasAtac;
+      for (var i = 0; i < S.n; i++) if (hv[i] === 1 && QC.togTest(S, t, i)) all++;
+      $("tc-" + idOf(t.key)).textContent = int(all) + " nuclei";
+    });
+    if (S.posFilter) QC.POS.forEach(function (o) {
+      var k = 0;
+      for (var i = 0; i < S.n; i++) {
+        var m = ev.mode === "joint" ? (ev.rnaPass[i] & ev.atacPass[i]) : ev.mode === "rna" ? ev.rnaPass[i] : ev.atacPass[i];
+        if (m && QC.posOk(o.v, S.nsp[i])) k++;
+      }
+      var el = $("posc-" + o.v); if (el) el.textContent = int(k) + " kept";
+    });
+    $("knobs").textContent = exportText();
+    panels.forEach(drawPanel);
+    $("legend").innerHTML = legendHtml();
+  }
+
+  // ---------- top controls ----------
+  function seg(id, set) {
+    $(id).addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b || !S) return; set(b.dataset.v); syncSegs(); schedule();
+    });
+  }
+  function syncSegs() {
+    [["mode", st && st.mode], ["missing", st && st.missing], ["removedmode", removedMode], ["fmt", outFmt]].forEach(function (p) {
+      var el = $(p[0]); if (!el) return;
+      Array.prototype.forEach.call(el.querySelectorAll("button"), function (b) { b.setAttribute("aria-pressed", b.dataset.v === p[1] ? "true" : "false"); });
+    });
+    if (st) Array.prototype.forEach.call(document.querySelectorAll('input[name="pos"]'), function (r) { r.checked = r.value === st.pos; });
+  }
+  seg("mode", function (v) { st.mode = v; });
+  seg("missing", function (v) { st.missing = v; });
+  seg("removedmode", function (v) { removedMode = v; });
+  $("sample").addEventListener("change", function () { selectSample($("sample").value); });
+  $("colour").addEventListener("change", function () { colourBy = $("colour").value; schedule(); });
+  $("loadbtn").addEventListener("click", function () { $("load").click(); });
+  $("load").addEventListener("change", function () { loadFiles($("load").files); $("load").value = ""; });
+  var dragDepth = 0;
+  document.addEventListener("dragenter", function (e) { if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") >= 0) { dragDepth++; document.body.classList.add("dragging"); } });
+  document.addEventListener("dragleave", function () { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) document.body.classList.remove("dragging"); });
+  document.addEventListener("dragover", function (e) { e.preventDefault(); });
+  document.addEventListener("drop", function (e) { e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging"); if (e.dataTransfer) loadFiles(e.dataTransfer.files); });
+  window.addEventListener("hashchange", function () { var k = decodeURIComponent(location.hash.slice(1)); if (SAMPLES[k] && (!S || S.sample !== k)) selectSample(k); });
+  var rz; window.addEventListener("resize", function () { clearTimeout(rz); rz = setTimeout(schedule, 80); });
+  try { window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { readCss(); schedule(); }); } catch (e) {}
+  new MutationObserver(function () { readCss(); schedule(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { schedule(); });
+  boot();
+})();
+</script>

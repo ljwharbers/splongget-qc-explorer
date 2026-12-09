@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "splongget-qc"
+version = "0.1.0"
+description = "Interactive RNA/ATAC QC threshold explorer for SPLONGGET (long-read single-nucleus multiome + Trekker) data"
+readme = "README.md"
+requires-python = ">=3.8"
+dependencies = ["numpy", "pandas"]
+
+[project.optional-dependencies]
+h5ad = ["h5py"]
+
+[project.scripts]
+splongget-qc = "splongget_qc.cli:main"
+
+[tool.setuptools]
+packages = ["splongget_qc"]
+
+[tool.setuptools.package-data]
+splongget_qc = ["viewer/index.html", "R/export_seurat.R"]

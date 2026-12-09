@@ -1,0 +1,7 @@
+__pycache__/
+*.egg-info/
+build/
+dist/
+.splongget-qc-cache/
+tests/out/
+*.tmp
